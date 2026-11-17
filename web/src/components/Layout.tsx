@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
-  CheckSquare, Clock, FileText, GitPullRequest, Lightbulb, LayoutDashboard, Monitor, Moon, Settings, Sun,
+  CheckSquare, Clock, FileText, GitPullRequest, Lightbulb, LayoutDashboard, Monitor, Moon, Plus, Settings, Sun,
 } from 'lucide-react'
 import { api, unwrap } from '@/api/client'
+import { useCapture } from './capture'
+import { SyncStatus } from './SyncStatus'
 import { setTheme, type ThemeChoice } from '@/lib'
 
 const nav = [
@@ -17,6 +19,7 @@ const nav = [
 ]
 
 export function Layout() {
+  const { openQuick } = useCapture()
   const health = useQuery({
     queryKey: ['health'],
     queryFn: () => unwrap(api.GET('/healthz')),
@@ -32,6 +35,13 @@ export function Layout() {
             <div className="text-[11px] text-faint">log kerja tech lead</div>
           </div>
         </div>
+        <button
+          onClick={openQuick}
+          className="mb-4 flex items-center justify-between rounded-xl bg-accent px-3 py-2.5 text-sm font-medium text-accent-ink hover:opacity-90"
+        >
+          <span className="flex items-center gap-2"><Plus className="h-4 w-4" /> Catat</span>
+          <kbd className="rounded bg-white/20 px-1.5 text-[11px]">⌘K</kbd>
+        </button>
         <nav className="space-y-0.5 text-sm">
           {nav.map(({ to, label, icon: Icon }) => (
             <NavLink
@@ -61,6 +71,7 @@ export function Layout() {
         </nav>
         <div className="mt-auto space-y-3">
           <ThemeSwitch />
+          <SyncStatus />
           <div className="rounded-xl border border-line bg-sunken/60 p-3 text-xs">
             <div className="flex items-center gap-2 font-medium">
               <span className={`h-2 w-2 rounded-full ${health.data?.database === 'ok' ? 'bg-ok' : 'bg-bad'}`} />
@@ -73,6 +84,13 @@ export function Layout() {
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <Outlet />
       </main>
+      <button
+        onClick={openQuick}
+        className="fixed bottom-5 right-5 grid h-12 w-12 place-items-center rounded-full bg-accent text-accent-ink shadow-lg lg:hidden"
+        aria-label="Catat"
+      >
+        <Plus className="h-5 w-5" />
+      </button>
     </div>
   )
 }

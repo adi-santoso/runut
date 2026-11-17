@@ -102,9 +102,12 @@ func toBackup(f backup.File) Backup {
 	return Backup{File: f.Name, SizeBytes: f.SizeBytes, CreatedAt: f.CreatedAt}
 }
 
-func toActivity(a store.ListActivitiesRow, links []Link) Activity {
+func toActivity(a store.ListActivitiesRow, links []Link, people []PersonRef) Activity {
 	if links == nil {
 		links = []Link{}
+	}
+	if people == nil {
+		people = []PersonRef{}
 	}
 	tags := a.Tags
 	if tags == nil {
@@ -115,7 +118,7 @@ func toActivity(a store.ListActivitiesRow, links []Link) Activity {
 		DurationMin: intPtr(a.DurationMin), ProjectId: a.ProjectID, ProjectName: a.ProjectName,
 		CategoryId: a.CategoryID, CategoryName: a.CategoryName, Title: a.Title, Notes: a.Notes,
 		Status: ActivityStatus(a.Status), Deadline: datePtr(a.Deadline), CompletedAt: a.CompletedAt,
-		Tags: tags, Source: string(a.Source), Links: links,
+		Tags: tags, Source: string(a.Source), Links: links, People: people,
 	}
 	if a.Priority != nil {
 		p := Priority(*a.Priority)
@@ -127,7 +130,7 @@ func toActivity(a store.ListActivitiesRow, links []Link) Activity {
 func toPullRequest(p store.ListPullRequestsRow) PullRequest {
 	out := PullRequest{
 		Id: p.ID, Repo: p.Repo, Number: int(p.Number), Url: p.Url, Title: p.Title, AuthorLogin: p.AuthorLogin,
-		ProjectId: p.ProjectID, ProjectName: p.ProjectName, BaseRef: p.BaseRef,
+		ProjectId: p.ProjectID, ProjectName: p.ProjectName, BaseRef: p.BaseRef, HeadRef: p.HeadRef, SyncedAt: p.SyncedAt,
 		ChangedFiles: intPtr(p.ChangedFiles), CommitsCount: intPtr(p.CommitsCount),
 		Additions: intPtr(p.Additions), Deletions: intPtr(p.Deletions),
 		ReviewDate: date(p.ReviewDate), Result: ReviewResult(p.Result), ReviewRound: int(p.ReviewRound),
@@ -138,4 +141,51 @@ func toPullRequest(p store.ListPullRequestsRow) PullRequest {
 		out.State = &st
 	}
 	return out
+}
+
+func toDecision(d store.ListDecisionsRow, links []Link, people []PersonRef) Decision {
+	if links == nil {
+		links = []Link{}
+	}
+	if people == nil {
+		people = []PersonRef{}
+	}
+	return Decision{
+		Id: d.ID, Date: date(d.Date), ProjectId: d.ProjectID, ProjectName: d.ProjectName, Title: d.Title,
+		Context: d.Context, Options: d.Options, Decision: d.Decision, Rationale: d.Rationale,
+		Consequences: d.Consequences, Status: DecisionStatus(d.Status), SupersededById: d.SupersededByID,
+		People: people, Links: links,
+	}
+}
+
+func toPullRequestDetail(p PullRequest, reviews []store.PrReview, commits []store.PrCommit) PullRequestDetail {
+	out := PullRequestDetail{
+		Id: p.Id, Repo: p.Repo, Number: p.Number, Url: p.Url, Title: p.Title, AuthorLogin: p.AuthorLogin,
+		ProjectId: p.ProjectId, ProjectName: p.ProjectName, BaseRef: p.BaseRef, HeadRef: p.HeadRef, SyncedAt: p.SyncedAt,
+		ChangedFiles: p.ChangedFiles, CommitsCount: p.CommitsCount, Additions: p.Additions, Deletions: p.Deletions,
+		ReviewDate: p.ReviewDate, Result: p.Result, ReviewRound: p.ReviewRound, MyCommentCount: p.MyCommentCount,
+		ReviewMinutes: p.ReviewMinutes, Notes: p.Notes,
+		Reviews: make([]PrReview, len(reviews)), Commits: make([]PrCommit, len(commits)),
+	}
+	if p.State != nil {
+		st := PullRequestDetailState(*p.State)
+		out.State = &st
+	}
+	for i, r := range reviews {
+		out.Reviews[i] = PrReview{State: r.State, SubmittedAt: r.SubmittedAt, CommentCount: int(r.CommentCount)}
+	}
+	for i, c := range commits {
+		short := c.Sha
+		if len(short) > 7 {
+			short = short[:7]
+		}
+		out.Commits[i] = PrCommit{Sha: c.Sha, ShortSha: short, Message: c.MessageHeadline, AuthorLogin: c.AuthorLogin,
+			CommittedAt: c.CommittedAt, Url: c.Url}
+	}
+	return out
+}
+
+func toSyncRun(r store.SyncRun) SyncRun {
+	return SyncRun{Id: r.ID, Trigger: r.Trigger, Since: datePtr(r.Since), Until: datePtr(r.Until), StartedAt: r.StartedAt,
+		FinishedAt: r.FinishedAt, Found: intPtr(r.Found), Added: intPtr(r.Added), Updated: intPtr(r.Updated), Error: r.Error}
 }

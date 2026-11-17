@@ -43,6 +43,8 @@ func problemFor(err error) Problem {
 			d += " — " + pe.Detail
 		}
 		switch pe.Code {
+		case "22P02", "22007", "22008":
+			return Problem{Status: http.StatusBadRequest, Title: "Nilai tidak valid", Detail: &d}
 		case "23505":
 			return Problem{Status: http.StatusConflict, Title: "Data sudah ada", Detail: &d}
 		case "23503":

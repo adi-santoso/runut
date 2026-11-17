@@ -223,7 +223,158 @@ export interface paths {
         };
         get: operations["listActivities"];
         put?: never;
+        /** Catat kegiatan (status default done) */
+        post: operations["createActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getActivity"];
+        /** Ganti seluruh isi kegiatan (kirim semua field) */
+        put: operations["updateActivity"];
         post?: never;
+        /** Pindahkan ke sampah (bisa dipulihkan 30 hari) */
+        delete: operations["deleteActivity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restoreActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tandai todo selesai */
+        post: operations["completeActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Salin kegiatan (mis. meeting rutin) ke tanggal lain */
+        post: operations["duplicateActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quick/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kenali teks catat cepat tanpa menyimpan (untuk preview) */
+        post: operations["parseQuick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Catat dari satu baris teks, mis. `Diskusi refund QRIS #wawawa @keputusan 45m kemarin` */
+        post: operations["createQuick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDecisions"];
+        put?: never;
+        post: operations["createDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/decisions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDecision"];
+        put: operations["updateDecision"];
+        post?: never;
+        delete: operations["deleteDecision"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/decisions/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restoreDecision"];
         delete?: never;
         options?: never;
         head?: never;
@@ -238,6 +389,56 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listPullRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pull-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPullRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Isi catatan, durasi review, atau pindahkan project (tidak ditimpa sync) */
+        patch: operations["updatePullRequest"];
+        trace?: never;
+    };
+    "/sync/github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tarik review PR dari GitHub (pakai login `gh`) */
+        post: operations["syncGithub"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sync/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSyncRuns"];
         put?: never;
         post?: never;
         delete?: never;
@@ -441,6 +642,7 @@ export interface components {
             tags: string[];
             source: string;
             links: components["schemas"]["Link"][];
+            people: components["schemas"]["PersonRef"][];
         };
         ActivityPage: {
             items: components["schemas"]["Activity"][];
@@ -463,6 +665,9 @@ export interface components {
             /** @enum {string|null} */
             state?: "open" | "merged" | "closed" | null;
             base_ref?: string | null;
+            head_ref?: string | null;
+            /** Format: date-time */
+            synced_at?: string | null;
             changed_files?: number | null;
             commits_count?: number | null;
             additions?: number | null;
@@ -479,6 +684,146 @@ export interface components {
             items: components["schemas"]["PullRequest"][];
             page: number;
             per_page: number;
+        };
+        PersonRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            github_login?: string | null;
+        };
+        LinkInput: {
+            url: string;
+            label?: string;
+        };
+        ActivityInput: {
+            /** Format: date */
+            date: string;
+            /** @example 09:00 */
+            start_time?: string;
+            /** @example 10:30 */
+            end_time?: string;
+            /** @description Dihitung otomatis dari jam bila kosong */
+            duration_min?: number;
+            /** Format: int64 */
+            project_id?: number;
+            /** Format: int64 */
+            category_id: number;
+            title: string;
+            notes?: string;
+            status?: components["schemas"]["ActivityStatus"];
+            priority?: components["schemas"]["Priority"];
+            /** Format: date */
+            deadline?: string;
+            tags?: string[];
+            links?: components["schemas"]["LinkInput"][];
+            person_ids?: number[];
+            /**
+             * @description Default api
+             * @enum {string}
+             */
+            source?: "web" | "api" | "claude";
+        };
+        QuickInput: {
+            text: string;
+            /** @enum {string} */
+            source?: "web" | "api" | "claude";
+        };
+        QuickToken: {
+            text: string;
+            /** @enum {string} */
+            kind: "project" | "category" | "duration" | "time" | "date" | "status" | "priority" | "person";
+            /** @description false bila tidak dikenali (mis. project tidak ada) */
+            ok?: boolean;
+        };
+        QuickParse: {
+            input: components["schemas"]["ActivityInput"];
+            project_name?: string | null;
+            category_name?: string;
+            tokens: components["schemas"]["QuickToken"][];
+            warnings: string[];
+        };
+        /** @enum {string} */
+        DecisionStatus: "proposed" | "accepted" | "superseded";
+        Decision: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            project_id?: number | null;
+            project_name?: string | null;
+            title: string;
+            context?: string | null;
+            options?: string | null;
+            decision?: string | null;
+            rationale?: string | null;
+            consequences?: string | null;
+            status: components["schemas"]["DecisionStatus"];
+            /** Format: int64 */
+            superseded_by_id?: number | null;
+            people: components["schemas"]["PersonRef"][];
+            links: components["schemas"]["Link"][];
+        };
+        DecisionInput: {
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            project_id?: number;
+            title: string;
+            context?: string;
+            options?: string;
+            decision?: string;
+            rationale?: string;
+            consequences?: string;
+            status?: components["schemas"]["DecisionStatus"];
+            /** Format: int64 */
+            superseded_by_id?: number;
+            person_ids?: number[];
+            links?: components["schemas"]["LinkInput"][];
+            /** @enum {string} */
+            source?: "web" | "api" | "claude";
+        };
+        DecisionPage: {
+            items: components["schemas"]["Decision"][];
+            page: number;
+            per_page: number;
+        };
+        PrReview: {
+            /** @example CHANGES_REQUESTED */
+            state: string;
+            /** Format: date-time */
+            submitted_at: string;
+            comment_count: number;
+        };
+        PrCommit: {
+            sha: string;
+            short_sha: string;
+            message?: string | null;
+            author_login?: string | null;
+            /** Format: date-time */
+            committed_at?: string | null;
+            url?: string | null;
+        };
+        PullRequestDetail: components["schemas"]["PullRequest"] & {
+            reviews: components["schemas"]["PrReview"][];
+            commits: components["schemas"]["PrCommit"][];
+        };
+        SyncRun: {
+            /** Format: int64 */
+            id: number;
+            trigger: string;
+            /** Format: date */
+            since?: string | null;
+            /** Format: date */
+            until?: string | null;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            found?: number | null;
+            added?: number | null;
+            updated?: number | null;
+            error?: string | null;
         };
         Backup: {
             file: string;
@@ -953,6 +1298,384 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    createActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dipindah ke sampah */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dipulihkan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    duplicateActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date
+                     * @description Default hari ini
+                     */
+                    date?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    parseQuick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickParse"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createQuick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickInput"];
+            };
+        };
+        responses: {
+            /** @description Dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        activity: components["schemas"]["Activity"];
+                        parsed: components["schemas"]["QuickParse"];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDecisions: {
+        parameters: {
+            query?: {
+                from?: components["parameters"]["From"];
+                to?: components["parameters"]["To"];
+                /** @description `sprint:<nomor>`, `sprint:current`, atau `month:YYYY-MM`. Mengabaikan from/to. */
+                period?: components["parameters"]["Period"];
+                project_id?: number;
+                /** @description Cari di judul */
+                q?: string;
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dipindah ke sampah */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dipulihkan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listPullRequests: {
         parameters: {
             query?: {
@@ -981,6 +1704,117 @@ export interface operations {
                 };
             };
             default: components["responses"]["Problem"];
+        };
+    };
+    getPullRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PR + riwayat review saya + daftar commit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullRequestDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updatePullRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    notes?: string | null;
+                    review_minutes?: number | null;
+                    /** Format: int64 */
+                    project_id?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullRequestDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    syncGithub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date
+                     * @description Default: sehari sebelum sync terakhir yang berhasil
+                     */
+                    since?: string;
+                    /**
+                     * Format: date
+                     * @description Abaikan PR yang review pertamanya setelah tanggal ini
+                     */
+                    until?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Selesai */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSyncRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Terbaru dulu (maks 20) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncRun"][];
+                };
+            };
         };
     };
     listBackups: {

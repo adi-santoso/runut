@@ -17,3 +17,10 @@ export async function unwrap<T>(p: Promise<{ data?: T; error?: unknown }>): Prom
   }
   return data as T
 }
+
+export type Activity = Schemas['Activity']
+export type ActivityInput = Schemas['ActivityInput']
+export type Decision = Schemas['Decision']
+export type DecisionInput = Schemas['DecisionInput']
+export type QuickParse = Schemas['QuickParse']
+export type SyncRun = Schemas['SyncRun']

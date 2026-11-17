@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -22,6 +23,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for ActivityInputSource.
+const (
+	ActivityInputSourceApi    ActivityInputSource = "api"
+	ActivityInputSourceClaude ActivityInputSource = "claude"
+	ActivityInputSourceWeb    ActivityInputSource = "web"
+)
+
+// Valid indicates whether the value is a known member of the ActivityInputSource enum.
+func (e ActivityInputSource) Valid() bool {
+	switch e {
+	case ActivityInputSourceApi:
+		return true
+	case ActivityInputSourceClaude:
+		return true
+	case ActivityInputSourceWeb:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for ActivityStatus.
 const (
@@ -41,6 +63,48 @@ func (e ActivityStatus) Valid() bool {
 	case InProgress:
 		return true
 	case Todo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DecisionInputSource.
+const (
+	DecisionInputSourceApi    DecisionInputSource = "api"
+	DecisionInputSourceClaude DecisionInputSource = "claude"
+	DecisionInputSourceWeb    DecisionInputSource = "web"
+)
+
+// Valid indicates whether the value is a known member of the DecisionInputSource enum.
+func (e DecisionInputSource) Valid() bool {
+	switch e {
+	case DecisionInputSourceApi:
+		return true
+	case DecisionInputSourceClaude:
+		return true
+	case DecisionInputSourceWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DecisionStatus.
+const (
+	Accepted   DecisionStatus = "accepted"
+	Proposed   DecisionStatus = "proposed"
+	Superseded DecisionStatus = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the DecisionStatus enum.
+func (e DecisionStatus) Valid() bool {
+	switch e {
+	case Accepted:
+		return true
+	case Proposed:
+		return true
+	case Superseded:
 		return true
 	default:
 		return false
@@ -70,19 +134,97 @@ func (e Priority) Valid() bool {
 
 // Defines values for PullRequestState.
 const (
-	Closed PullRequestState = "closed"
-	Merged PullRequestState = "merged"
-	Open   PullRequestState = "open"
+	PullRequestStateClosed PullRequestState = "closed"
+	PullRequestStateMerged PullRequestState = "merged"
+	PullRequestStateOpen   PullRequestState = "open"
 )
 
 // Valid indicates whether the value is a known member of the PullRequestState enum.
 func (e PullRequestState) Valid() bool {
 	switch e {
-	case Closed:
+	case PullRequestStateClosed:
 		return true
-	case Merged:
+	case PullRequestStateMerged:
 		return true
-	case Open:
+	case PullRequestStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PullRequestDetailState.
+const (
+	PullRequestDetailStateClosed PullRequestDetailState = "closed"
+	PullRequestDetailStateMerged PullRequestDetailState = "merged"
+	PullRequestDetailStateOpen   PullRequestDetailState = "open"
+)
+
+// Valid indicates whether the value is a known member of the PullRequestDetailState enum.
+func (e PullRequestDetailState) Valid() bool {
+	switch e {
+	case PullRequestDetailStateClosed:
+		return true
+	case PullRequestDetailStateMerged:
+		return true
+	case PullRequestDetailStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuickInputSource.
+const (
+	QuickInputSourceApi    QuickInputSource = "api"
+	QuickInputSourceClaude QuickInputSource = "claude"
+	QuickInputSourceWeb    QuickInputSource = "web"
+)
+
+// Valid indicates whether the value is a known member of the QuickInputSource enum.
+func (e QuickInputSource) Valid() bool {
+	switch e {
+	case QuickInputSourceApi:
+		return true
+	case QuickInputSourceClaude:
+		return true
+	case QuickInputSourceWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuickTokenKind.
+const (
+	QuickTokenKindCategory QuickTokenKind = "category"
+	QuickTokenKindDate     QuickTokenKind = "date"
+	QuickTokenKindDuration QuickTokenKind = "duration"
+	QuickTokenKindPerson   QuickTokenKind = "person"
+	QuickTokenKindPriority QuickTokenKind = "priority"
+	QuickTokenKindProject  QuickTokenKind = "project"
+	QuickTokenKindStatus   QuickTokenKind = "status"
+	QuickTokenKindTime     QuickTokenKind = "time"
+)
+
+// Valid indicates whether the value is a known member of the QuickTokenKind enum.
+func (e QuickTokenKind) Valid() bool {
+	switch e {
+	case QuickTokenKindCategory:
+		return true
+	case QuickTokenKindDate:
+		return true
+	case QuickTokenKindDuration:
+		return true
+	case QuickTokenKindPerson:
+		return true
+	case QuickTokenKindPriority:
+		return true
+	case QuickTokenKindProject:
+		return true
+	case QuickTokenKindStatus:
+		return true
+	case QuickTokenKindTime:
 		return true
 	default:
 		return false
@@ -120,14 +262,15 @@ type Activity struct {
 	DurationMin  *int                `json:"duration_min,omitempty"`
 
 	// EndTime Example: 10:30
-	EndTime     *string   `json:"end_time,omitempty"`
-	Id          int64     `json:"id"`
-	Links       []Link    `json:"links"`
-	Notes       *string   `json:"notes,omitempty"`
-	Priority    *Priority `json:"priority,omitempty"`
-	ProjectId   *int64    `json:"project_id,omitempty"`
-	ProjectName *string   `json:"project_name,omitempty"`
-	Source      string    `json:"source"`
+	EndTime     *string     `json:"end_time,omitempty"`
+	Id          int64       `json:"id"`
+	Links       []Link      `json:"links"`
+	Notes       *string     `json:"notes,omitempty"`
+	People      []PersonRef `json:"people"`
+	Priority    *Priority   `json:"priority,omitempty"`
+	ProjectId   *int64      `json:"project_id,omitempty"`
+	ProjectName *string     `json:"project_name,omitempty"`
+	Source      string      `json:"source"`
 
 	// StartTime Example: 09:00
 	StartTime *string        `json:"start_time,omitempty"`
@@ -135,6 +278,36 @@ type Activity struct {
 	Tags      []string       `json:"tags"`
 	Title     string         `json:"title"`
 }
+
+// ActivityInput defines model for ActivityInput.
+type ActivityInput struct {
+	CategoryId int64               `json:"category_id"`
+	Date       openapi_types.Date  `json:"date"`
+	Deadline   *openapi_types.Date `json:"deadline,omitempty"`
+
+	// DurationMin Dihitung otomatis dari jam bila kosong
+	DurationMin *int `json:"duration_min,omitempty"`
+
+	// EndTime Example: 10:30
+	EndTime   *string      `json:"end_time,omitempty"`
+	Links     *[]LinkInput `json:"links,omitempty"`
+	Notes     *string      `json:"notes,omitempty"`
+	PersonIds *[]int64     `json:"person_ids,omitempty"`
+	Priority  *Priority    `json:"priority,omitempty"`
+	ProjectId *int64       `json:"project_id,omitempty"`
+
+	// Source Default api
+	Source *ActivityInputSource `json:"source,omitempty"`
+
+	// StartTime Example: 09:00
+	StartTime *string         `json:"start_time,omitempty"`
+	Status    *ActivityStatus `json:"status,omitempty"`
+	Tags      *[]string       `json:"tags,omitempty"`
+	Title     string          `json:"title"`
+}
+
+// ActivityInputSource Default api
+type ActivityInputSource string
 
 // ActivityPage defines model for ActivityPage.
 type ActivityPage struct {
@@ -181,6 +354,54 @@ type CategoryPatch struct {
 	SortOrder *int    `json:"sort_order,omitempty"`
 }
 
+// Decision defines model for Decision.
+type Decision struct {
+	Consequences   *string            `json:"consequences,omitempty"`
+	Context        *string            `json:"context,omitempty"`
+	Date           openapi_types.Date `json:"date"`
+	Decision       *string            `json:"decision,omitempty"`
+	Id             int64              `json:"id"`
+	Links          []Link             `json:"links"`
+	Options        *string            `json:"options,omitempty"`
+	People         []PersonRef        `json:"people"`
+	ProjectId      *int64             `json:"project_id,omitempty"`
+	ProjectName    *string            `json:"project_name,omitempty"`
+	Rationale      *string            `json:"rationale,omitempty"`
+	Status         DecisionStatus     `json:"status"`
+	SupersededById *int64             `json:"superseded_by_id,omitempty"`
+	Title          string             `json:"title"`
+}
+
+// DecisionInput defines model for DecisionInput.
+type DecisionInput struct {
+	Consequences   *string              `json:"consequences,omitempty"`
+	Context        *string              `json:"context,omitempty"`
+	Date           openapi_types.Date   `json:"date"`
+	Decision       *string              `json:"decision,omitempty"`
+	Links          *[]LinkInput         `json:"links,omitempty"`
+	Options        *string              `json:"options,omitempty"`
+	PersonIds      *[]int64             `json:"person_ids,omitempty"`
+	ProjectId      *int64               `json:"project_id,omitempty"`
+	Rationale      *string              `json:"rationale,omitempty"`
+	Source         *DecisionInputSource `json:"source,omitempty"`
+	Status         *DecisionStatus      `json:"status,omitempty"`
+	SupersededById *int64               `json:"superseded_by_id,omitempty"`
+	Title          string               `json:"title"`
+}
+
+// DecisionInputSource defines model for DecisionInput.Source.
+type DecisionInputSource string
+
+// DecisionPage defines model for DecisionPage.
+type DecisionPage struct {
+	Items   []Decision `json:"items"`
+	Page    int        `json:"page"`
+	PerPage int        `json:"per_page"`
+}
+
+// DecisionStatus defines model for DecisionStatus.
+type DecisionStatus string
+
 // Health defines model for Health.
 type Health struct {
 	// Database Example: ok
@@ -193,6 +414,12 @@ type Health struct {
 
 // Link defines model for Link.
 type Link struct {
+	Label *string `json:"label,omitempty"`
+	Url   string  `json:"url"`
+}
+
+// LinkInput defines model for LinkInput.
+type LinkInput struct {
 	Label *string `json:"label,omitempty"`
 	Url   string  `json:"url"`
 }
@@ -238,6 +465,32 @@ type PersonPatch struct {
 	Name        *string `json:"name,omitempty"`
 	Notes       *string `json:"notes,omitempty"`
 	Role        *string `json:"role,omitempty"`
+}
+
+// PersonRef defines model for PersonRef.
+type PersonRef struct {
+	GithubLogin *string `json:"github_login,omitempty"`
+	Id          int64   `json:"id"`
+	Name        string  `json:"name"`
+}
+
+// PrCommit defines model for PrCommit.
+type PrCommit struct {
+	AuthorLogin *string    `json:"author_login,omitempty"`
+	CommittedAt *time.Time `json:"committed_at,omitempty"`
+	Message     *string    `json:"message,omitempty"`
+	Sha         string     `json:"sha"`
+	ShortSha    string     `json:"short_sha"`
+	Url         *string    `json:"url,omitempty"`
+}
+
+// PrReview defines model for PrReview.
+type PrReview struct {
+	CommentCount int `json:"comment_count"`
+
+	// State Example: CHANGES_REQUESTED
+	State       string    `json:"state"`
+	SubmittedAt time.Time `json:"submitted_at"`
 }
 
 // Priority defines model for Priority.
@@ -287,6 +540,7 @@ type PullRequest struct {
 	ChangedFiles   *int               `json:"changed_files,omitempty"`
 	CommitsCount   *int               `json:"commits_count,omitempty"`
 	Deletions      *int               `json:"deletions,omitempty"`
+	HeadRef        *string            `json:"head_ref,omitempty"`
 	Id             int64              `json:"id"`
 	MyCommentCount int                `json:"my_comment_count"`
 	Notes          *string            `json:"notes,omitempty"`
@@ -299,6 +553,7 @@ type PullRequest struct {
 	ReviewMinutes  *int               `json:"review_minutes,omitempty"`
 	ReviewRound    int                `json:"review_round"`
 	State          *PullRequestState  `json:"state,omitempty"`
+	SyncedAt       *time.Time         `json:"synced_at,omitempty"`
 	Title          string             `json:"title"`
 	Url            string             `json:"url"`
 }
@@ -306,12 +561,73 @@ type PullRequest struct {
 // PullRequestState defines model for PullRequest.State.
 type PullRequestState string
 
+// PullRequestDetail defines model for PullRequestDetail.
+type PullRequestDetail struct {
+	Additions      *int                    `json:"additions,omitempty"`
+	AuthorLogin    *string                 `json:"author_login,omitempty"`
+	BaseRef        *string                 `json:"base_ref,omitempty"`
+	ChangedFiles   *int                    `json:"changed_files,omitempty"`
+	Commits        []PrCommit              `json:"commits"`
+	CommitsCount   *int                    `json:"commits_count,omitempty"`
+	Deletions      *int                    `json:"deletions,omitempty"`
+	HeadRef        *string                 `json:"head_ref,omitempty"`
+	Id             int64                   `json:"id"`
+	MyCommentCount int                     `json:"my_comment_count"`
+	Notes          *string                 `json:"notes,omitempty"`
+	Number         int                     `json:"number"`
+	ProjectId      *int64                  `json:"project_id,omitempty"`
+	ProjectName    *string                 `json:"project_name,omitempty"`
+	Repo           string                  `json:"repo"`
+	Result         ReviewResult            `json:"result"`
+	ReviewDate     openapi_types.Date      `json:"review_date"`
+	ReviewMinutes  *int                    `json:"review_minutes,omitempty"`
+	ReviewRound    int                     `json:"review_round"`
+	Reviews        []PrReview              `json:"reviews"`
+	State          *PullRequestDetailState `json:"state,omitempty"`
+	SyncedAt       *time.Time              `json:"synced_at,omitempty"`
+	Title          string                  `json:"title"`
+	Url            string                  `json:"url"`
+}
+
+// PullRequestDetailState defines model for PullRequestDetail.State.
+type PullRequestDetailState string
+
 // PullRequestPage defines model for PullRequestPage.
 type PullRequestPage struct {
 	Items   []PullRequest `json:"items"`
 	Page    int           `json:"page"`
 	PerPage int           `json:"per_page"`
 }
+
+// QuickInput defines model for QuickInput.
+type QuickInput struct {
+	Source *QuickInputSource `json:"source,omitempty"`
+	Text   string            `json:"text"`
+}
+
+// QuickInputSource defines model for QuickInput.Source.
+type QuickInputSource string
+
+// QuickParse defines model for QuickParse.
+type QuickParse struct {
+	CategoryName *string       `json:"category_name,omitempty"`
+	Input        ActivityInput `json:"input"`
+	ProjectName  *string       `json:"project_name,omitempty"`
+	Tokens       []QuickToken  `json:"tokens"`
+	Warnings     []string      `json:"warnings"`
+}
+
+// QuickToken defines model for QuickToken.
+type QuickToken struct {
+	Kind QuickTokenKind `json:"kind"`
+
+	// Ok false bila tidak dikenali (mis. project tidak ada)
+	Ok   *bool  `json:"ok,omitempty"`
+	Text string `json:"text"`
+}
+
+// QuickTokenKind defines model for QuickToken.Kind.
+type QuickTokenKind string
 
 // ReviewResult defines model for ReviewResult.
 type ReviewResult string
@@ -351,6 +667,20 @@ type SprintPatch struct {
 	StartDate      *openapi_types.Date `json:"start_date,omitempty"`
 }
 
+// SyncRun defines model for SyncRun.
+type SyncRun struct {
+	Added      *int                `json:"added,omitempty"`
+	Error      *string             `json:"error,omitempty"`
+	FinishedAt *time.Time          `json:"finished_at,omitempty"`
+	Found      *int                `json:"found,omitempty"`
+	Id         int64               `json:"id"`
+	Since      *openapi_types.Date `json:"since,omitempty"`
+	StartedAt  time.Time           `json:"started_at"`
+	Trigger    string              `json:"trigger"`
+	Until      *openapi_types.Date `json:"until,omitempty"`
+	Updated    *int                `json:"updated,omitempty"`
+}
+
 // From defines model for From.
 type From = openapi_types.Date
 
@@ -385,9 +715,30 @@ type ListActivitiesParams struct {
 	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
 
+// DuplicateActivityJSONBody defines parameters for DuplicateActivity.
+type DuplicateActivityJSONBody struct {
+	// Date Default hari ini
+	Date *openapi_types.Date `json:"date,omitempty"`
+}
+
 // ListCategoriesParams defines parameters for ListCategories.
 type ListCategoriesParams struct {
 	IncludeArchived *bool `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+}
+
+// ListDecisionsParams defines parameters for ListDecisions.
+type ListDecisionsParams struct {
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+	To   *To   `form:"to,omitempty" json:"to,omitempty"`
+
+	// Period `sprint:<nomor>`, `sprint:current`, atau `month:YYYY-MM`. Mengabaikan from/to.
+	Period    *Period `form:"period,omitempty" json:"period,omitempty"`
+	ProjectId *int64  `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// Q Cari di judul
+	Q       *string  `form:"q,omitempty" json:"q,omitempty"`
+	Page    *Page    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
 
 // ListPeopleParams defines parameters for ListPeople.
@@ -419,11 +770,42 @@ type ListPullRequestsParams struct {
 	PerPage   *PerPage      `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
 
+// UpdatePullRequestJSONBody defines parameters for UpdatePullRequest.
+type UpdatePullRequestJSONBody struct {
+	Notes         *string `json:"notes,omitempty"`
+	ProjectId     *int64  `json:"project_id,omitempty"`
+	ReviewMinutes *int    `json:"review_minutes,omitempty"`
+}
+
+// SyncGithubJSONBody defines parameters for SyncGithub.
+type SyncGithubJSONBody struct {
+	// Since Default: sehari sebelum sync terakhir yang berhasil
+	Since *openapi_types.Date `json:"since,omitempty"`
+
+	// Until Abaikan PR yang review pertamanya setelah tanggal ini
+	Until *openapi_types.Date `json:"until,omitempty"`
+}
+
+// CreateActivityJSONRequestBody defines body for CreateActivity for application/json ContentType.
+type CreateActivityJSONRequestBody = ActivityInput
+
+// UpdateActivityJSONRequestBody defines body for UpdateActivity for application/json ContentType.
+type UpdateActivityJSONRequestBody = ActivityInput
+
+// DuplicateActivityJSONRequestBody defines body for DuplicateActivity for application/json ContentType.
+type DuplicateActivityJSONRequestBody DuplicateActivityJSONBody
+
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody = CategoryInput
 
 // UpdateCategoryJSONRequestBody defines body for UpdateCategory for application/json ContentType.
 type UpdateCategoryJSONRequestBody = CategoryPatch
+
+// CreateDecisionJSONRequestBody defines body for CreateDecision for application/json ContentType.
+type CreateDecisionJSONRequestBody = DecisionInput
+
+// UpdateDecisionJSONRequestBody defines body for UpdateDecision for application/json ContentType.
+type UpdateDecisionJSONRequestBody = DecisionInput
 
 // CreatePersonJSONRequestBody defines body for CreatePerson for application/json ContentType.
 type CreatePersonJSONRequestBody = PersonInput
@@ -440,17 +822,50 @@ type UpdateProjectJSONRequestBody = ProjectPatch
 // AddProjectRepoJSONRequestBody defines body for AddProjectRepo for application/json ContentType.
 type AddProjectRepoJSONRequestBody AddProjectRepoJSONBody
 
+// UpdatePullRequestJSONRequestBody defines body for UpdatePullRequest for application/json ContentType.
+type UpdatePullRequestJSONRequestBody UpdatePullRequestJSONBody
+
+// CreateQuickJSONRequestBody defines body for CreateQuick for application/json ContentType.
+type CreateQuickJSONRequestBody = QuickInput
+
+// ParseQuickJSONRequestBody defines body for ParseQuick for application/json ContentType.
+type ParseQuickJSONRequestBody = QuickInput
+
 // CreateSprintJSONRequestBody defines body for CreateSprint for application/json ContentType.
 type CreateSprintJSONRequestBody = SprintInput
 
 // UpdateSprintJSONRequestBody defines body for UpdateSprint for application/json ContentType.
 type UpdateSprintJSONRequestBody = SprintPatch
 
+// SyncGithubJSONRequestBody defines body for SyncGithub for application/json ContentType.
+type SyncGithubJSONRequestBody SyncGithubJSONBody
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (GET /activities)
 	ListActivities(w http.ResponseWriter, r *http.Request, params ListActivitiesParams)
+	// CreateActivity Catat kegiatan (status default done)
+	// (POST /activities)
+	CreateActivity(w http.ResponseWriter, r *http.Request)
+	// DeleteActivity Pindahkan ke sampah (bisa dipulihkan 30 hari)
+	// (DELETE /activities/{id})
+	DeleteActivity(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (GET /activities/{id})
+	GetActivity(w http.ResponseWriter, r *http.Request, id Id)
+	// UpdateActivity Ganti seluruh isi kegiatan (kirim semua field)
+	// (PUT /activities/{id})
+	UpdateActivity(w http.ResponseWriter, r *http.Request, id Id)
+	// CompleteActivity Tandai todo selesai
+	// (POST /activities/{id}/complete)
+	CompleteActivity(w http.ResponseWriter, r *http.Request, id Id)
+	// DuplicateActivity Salin kegiatan (mis. meeting rutin) ke tanggal lain
+	// (POST /activities/{id}/duplicate)
+	DuplicateActivity(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (POST /activities/{id}/restore)
+	RestoreActivity(w http.ResponseWriter, r *http.Request, id Id)
 
 	// (GET /backups)
 	ListBackups(w http.ResponseWriter, r *http.Request)
@@ -466,6 +881,24 @@ type ServerInterface interface {
 
 	// (PATCH /categories/{id})
 	UpdateCategory(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (GET /decisions)
+	ListDecisions(w http.ResponseWriter, r *http.Request, params ListDecisionsParams)
+
+	// (POST /decisions)
+	CreateDecision(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /decisions/{id})
+	DeleteDecision(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (GET /decisions/{id})
+	GetDecision(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (PUT /decisions/{id})
+	UpdateDecision(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (POST /decisions/{id}/restore)
+	RestoreDecision(w http.ResponseWriter, r *http.Request, id Id)
 
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -500,6 +933,18 @@ type ServerInterface interface {
 	// (GET /pull-requests)
 	ListPullRequests(w http.ResponseWriter, r *http.Request, params ListPullRequestsParams)
 
+	// (GET /pull-requests/{id})
+	GetPullRequest(w http.ResponseWriter, r *http.Request, id Id)
+	// UpdatePullRequest Isi catatan, durasi review, atau pindahkan project (tidak ditimpa sync)
+	// (PATCH /pull-requests/{id})
+	UpdatePullRequest(w http.ResponseWriter, r *http.Request, id Id)
+	// CreateQuick Catat dari satu baris teks, mis. `Diskusi refund QRIS #wawawa @keputusan 45m kemarin`
+	// (POST /quick)
+	CreateQuick(w http.ResponseWriter, r *http.Request)
+	// ParseQuick Kenali teks catat cepat tanpa menyimpan (untuk preview)
+	// (POST /quick/parse)
+	ParseQuick(w http.ResponseWriter, r *http.Request)
+
 	// (GET /sprints)
 	ListSprints(w http.ResponseWriter, r *http.Request)
 
@@ -511,6 +956,12 @@ type ServerInterface interface {
 
 	// (PATCH /sprints/{id})
 	UpdateSprint(w http.ResponseWriter, r *http.Request, id Id)
+	// SyncGithub Tarik review PR dari GitHub (pakai login `gh`)
+	// (POST /sync/github)
+	SyncGithub(w http.ResponseWriter, r *http.Request)
+
+	// (GET /sync/runs)
+	ListSyncRuns(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -519,6 +970,46 @@ type Unimplemented struct{}
 
 // (GET /activities)
 func (_ Unimplemented) ListActivities(w http.ResponseWriter, r *http.Request, params ListActivitiesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateActivity Catat kegiatan (status default done)
+// (POST /activities)
+func (_ Unimplemented) CreateActivity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteActivity Pindahkan ke sampah (bisa dipulihkan 30 hari)
+// (DELETE /activities/{id})
+func (_ Unimplemented) DeleteActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /activities/{id})
+func (_ Unimplemented) GetActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateActivity Ganti seluruh isi kegiatan (kirim semua field)
+// (PUT /activities/{id})
+func (_ Unimplemented) UpdateActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CompleteActivity Tandai todo selesai
+// (POST /activities/{id}/complete)
+func (_ Unimplemented) CompleteActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DuplicateActivity Salin kegiatan (mis. meeting rutin) ke tanggal lain
+// (POST /activities/{id}/duplicate)
+func (_ Unimplemented) DuplicateActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /activities/{id}/restore)
+func (_ Unimplemented) RestoreActivity(w http.ResponseWriter, r *http.Request, id Id) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -544,6 +1035,36 @@ func (_ Unimplemented) CreateCategory(w http.ResponseWriter, r *http.Request) {
 
 // (PATCH /categories/{id})
 func (_ Unimplemented) UpdateCategory(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /decisions)
+func (_ Unimplemented) ListDecisions(w http.ResponseWriter, r *http.Request, params ListDecisionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /decisions)
+func (_ Unimplemented) CreateDecision(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /decisions/{id})
+func (_ Unimplemented) DeleteDecision(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /decisions/{id})
+func (_ Unimplemented) GetDecision(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /decisions/{id})
+func (_ Unimplemented) UpdateDecision(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /decisions/{id}/restore)
+func (_ Unimplemented) RestoreDecision(w http.ResponseWriter, r *http.Request, id Id) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -604,6 +1125,29 @@ func (_ Unimplemented) ListPullRequests(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /pull-requests/{id})
+func (_ Unimplemented) GetPullRequest(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdatePullRequest Isi catatan, durasi review, atau pindahkan project (tidak ditimpa sync)
+// (PATCH /pull-requests/{id})
+func (_ Unimplemented) UpdatePullRequest(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateQuick Catat dari satu baris teks, mis. `Diskusi refund QRIS #wawawa @keputusan 45m kemarin`
+// (POST /quick)
+func (_ Unimplemented) CreateQuick(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ParseQuick Kenali teks catat cepat tanpa menyimpan (untuk preview)
+// (POST /quick/parse)
+func (_ Unimplemented) ParseQuick(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /sprints)
 func (_ Unimplemented) ListSprints(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -621,6 +1165,17 @@ func (_ Unimplemented) GetCurrentSprint(w http.ResponseWriter, r *http.Request) 
 
 // (PATCH /sprints/{id})
 func (_ Unimplemented) UpdateSprint(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SyncGithub Tarik review PR dari GitHub (pakai login `gh`)
+// (POST /sync/github)
+func (_ Unimplemented) SyncGithub(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /sync/runs)
+func (_ Unimplemented) ListSyncRuns(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -757,6 +1312,176 @@ func (siw *ServerInterfaceWrapper) ListActivities(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// CreateActivity operation middleware
+func (siw *ServerInterfaceWrapper) CreateActivity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateActivity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteActivity operation middleware
+func (siw *ServerInterfaceWrapper) DeleteActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteActivity(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetActivity operation middleware
+func (siw *ServerInterfaceWrapper) GetActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetActivity(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateActivity operation middleware
+func (siw *ServerInterfaceWrapper) UpdateActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateActivity(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteActivity operation middleware
+func (siw *ServerInterfaceWrapper) CompleteActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteActivity(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DuplicateActivity operation middleware
+func (siw *ServerInterfaceWrapper) DuplicateActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DuplicateActivity(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreActivity operation middleware
+func (siw *ServerInterfaceWrapper) RestoreActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreActivity(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListBackups operation middleware
 func (siw *ServerInterfaceWrapper) ListBackups(w http.ResponseWriter, r *http.Request) {
 
@@ -849,6 +1574,235 @@ func (siw *ServerInterfaceWrapper) UpdateCategory(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCategory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDecisions operation middleware
+func (siw *ServerInterfaceWrapper) ListDecisions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDecisionsParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDecisions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDecision operation middleware
+func (siw *ServerInterfaceWrapper) CreateDecision(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDecision(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDecision operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDecision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDecision(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDecision operation middleware
+func (siw *ServerInterfaceWrapper) GetDecision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDecision(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDecision operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDecision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDecision(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreDecision operation middleware
+func (siw *ServerInterfaceWrapper) RestoreDecision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreDecision(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1204,6 +2158,86 @@ func (siw *ServerInterfaceWrapper) ListPullRequests(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetPullRequest operation middleware
+func (siw *ServerInterfaceWrapper) GetPullRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPullRequest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePullRequest operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePullRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePullRequest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateQuick operation middleware
+func (siw *ServerInterfaceWrapper) CreateQuick(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateQuick(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ParseQuick operation middleware
+func (siw *ServerInterfaceWrapper) ParseQuick(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ParseQuick(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSprints operation middleware
 func (siw *ServerInterfaceWrapper) ListSprints(w http.ResponseWriter, r *http.Request) {
 
@@ -1263,6 +2297,34 @@ func (siw *ServerInterfaceWrapper) UpdateSprint(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateSprint(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SyncGithub operation middleware
+func (siw *ServerInterfaceWrapper) SyncGithub(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncGithub(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSyncRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListSyncRuns(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSyncRuns(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1440,7 +2502,64 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/activities", wrapper.ListActivities)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/activities", wrapper.CreateActivity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/activities/{id}", wrapper.DeleteActivity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/activities/{id}", wrapper.GetActivity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/activities/{id}", wrapper.UpdateActivity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/activities/{id}/restore", wrapper.RestoreActivity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/activities/{id}/complete", wrapper.CompleteActivity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/activities/{id}/duplicate", wrapper.DuplicateActivity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/quick/parse", wrapper.ParseQuick)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/quick", wrapper.CreateQuick)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/decisions", wrapper.ListDecisions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/decisions", wrapper.CreateDecision)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/decisions/{id}", wrapper.DeleteDecision)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/decisions/{id}", wrapper.GetDecision)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/decisions/{id}", wrapper.UpdateDecision)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/decisions/{id}/restore", wrapper.RestoreDecision)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/pull-requests", wrapper.ListPullRequests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/pull-requests/{id}", wrapper.GetPullRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/pull-requests/{id}", wrapper.UpdatePullRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/sync/github", wrapper.SyncGithub)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/sync/runs", wrapper.ListSyncRuns)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/backups", wrapper.ListBackups)
@@ -1482,6 +2601,275 @@ type ListActivitiesdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListActivitiesdefaultApplicationProblemPlusJSONResponse) VisitListActivitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateActivityRequestObject struct {
+	Body *CreateActivityJSONRequestBody
+}
+
+type CreateActivityResponseObject interface {
+	VisitCreateActivityResponse(w http.ResponseWriter) error
+}
+
+type CreateActivity201JSONResponse Activity
+
+func (response CreateActivity201JSONResponse) VisitCreateActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateActivitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateActivitydefaultApplicationProblemPlusJSONResponse) VisitCreateActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteActivityRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type DeleteActivityResponseObject interface {
+	VisitDeleteActivityResponse(w http.ResponseWriter) error
+}
+
+type DeleteActivity204Response struct {
+}
+
+func (response DeleteActivity204Response) VisitDeleteActivityResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteActivitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteActivitydefaultApplicationProblemPlusJSONResponse) VisitDeleteActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetActivityRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetActivityResponseObject interface {
+	VisitGetActivityResponse(w http.ResponseWriter) error
+}
+
+type GetActivity200JSONResponse Activity
+
+func (response GetActivity200JSONResponse) VisitGetActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetActivitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetActivitydefaultApplicationProblemPlusJSONResponse) VisitGetActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateActivityRequestObject struct {
+	Id   Id `json:"id"`
+	Body *UpdateActivityJSONRequestBody
+}
+
+type UpdateActivityResponseObject interface {
+	VisitUpdateActivityResponse(w http.ResponseWriter) error
+}
+
+type UpdateActivity200JSONResponse Activity
+
+func (response UpdateActivity200JSONResponse) VisitUpdateActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateActivitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateActivitydefaultApplicationProblemPlusJSONResponse) VisitUpdateActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteActivityRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type CompleteActivityResponseObject interface {
+	VisitCompleteActivityResponse(w http.ResponseWriter) error
+}
+
+type CompleteActivity200JSONResponse Activity
+
+func (response CompleteActivity200JSONResponse) VisitCompleteActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteActivitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CompleteActivitydefaultApplicationProblemPlusJSONResponse) VisitCompleteActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateActivityRequestObject struct {
+	Id   Id `json:"id"`
+	Body *DuplicateActivityJSONRequestBody
+}
+
+type DuplicateActivityResponseObject interface {
+	VisitDuplicateActivityResponse(w http.ResponseWriter) error
+}
+
+type DuplicateActivity201JSONResponse Activity
+
+func (response DuplicateActivity201JSONResponse) VisitDuplicateActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateActivitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DuplicateActivitydefaultApplicationProblemPlusJSONResponse) VisitDuplicateActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreActivityRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type RestoreActivityResponseObject interface {
+	VisitRestoreActivityResponse(w http.ResponseWriter) error
+}
+
+type RestoreActivity200JSONResponse Activity
+
+func (response RestoreActivity200JSONResponse) VisitRestoreActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreActivitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RestoreActivitydefaultApplicationProblemPlusJSONResponse) VisitRestoreActivityResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -1642,6 +3030,235 @@ type UpdateCategorydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateCategorydefaultApplicationProblemPlusJSONResponse) VisitUpdateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDecisionsRequestObject struct {
+	Params ListDecisionsParams
+}
+
+type ListDecisionsResponseObject interface {
+	VisitListDecisionsResponse(w http.ResponseWriter) error
+}
+
+type ListDecisions200JSONResponse DecisionPage
+
+func (response ListDecisions200JSONResponse) VisitListDecisionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDecisionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListDecisionsdefaultApplicationProblemPlusJSONResponse) VisitListDecisionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDecisionRequestObject struct {
+	Body *CreateDecisionJSONRequestBody
+}
+
+type CreateDecisionResponseObject interface {
+	VisitCreateDecisionResponse(w http.ResponseWriter) error
+}
+
+type CreateDecision201JSONResponse Decision
+
+func (response CreateDecision201JSONResponse) VisitCreateDecisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDecisiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateDecisiondefaultApplicationProblemPlusJSONResponse) VisitCreateDecisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDecisionRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type DeleteDecisionResponseObject interface {
+	VisitDeleteDecisionResponse(w http.ResponseWriter) error
+}
+
+type DeleteDecision204Response struct {
+}
+
+func (response DeleteDecision204Response) VisitDeleteDecisionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDecisiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteDecisiondefaultApplicationProblemPlusJSONResponse) VisitDeleteDecisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDecisionRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetDecisionResponseObject interface {
+	VisitGetDecisionResponse(w http.ResponseWriter) error
+}
+
+type GetDecision200JSONResponse Decision
+
+func (response GetDecision200JSONResponse) VisitGetDecisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDecisiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetDecisiondefaultApplicationProblemPlusJSONResponse) VisitGetDecisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDecisionRequestObject struct {
+	Id   Id `json:"id"`
+	Body *UpdateDecisionJSONRequestBody
+}
+
+type UpdateDecisionResponseObject interface {
+	VisitUpdateDecisionResponse(w http.ResponseWriter) error
+}
+
+type UpdateDecision200JSONResponse Decision
+
+func (response UpdateDecision200JSONResponse) VisitUpdateDecisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDecisiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateDecisiondefaultApplicationProblemPlusJSONResponse) VisitUpdateDecisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreDecisionRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type RestoreDecisionResponseObject interface {
+	VisitRestoreDecisionResponse(w http.ResponseWriter) error
+}
+
+type RestoreDecision200JSONResponse Decision
+
+func (response RestoreDecision200JSONResponse) VisitRestoreDecisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreDecisiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RestoreDecisiondefaultApplicationProblemPlusJSONResponse) VisitRestoreDecisionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -2010,6 +3627,166 @@ func (response ListPullRequestsdefaultApplicationProblemPlusJSONResponse) VisitL
 	return err
 }
 
+type GetPullRequestRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetPullRequestResponseObject interface {
+	VisitGetPullRequestResponse(w http.ResponseWriter) error
+}
+
+type GetPullRequest200JSONResponse PullRequestDetail
+
+func (response GetPullRequest200JSONResponse) VisitGetPullRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPullRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetPullRequestdefaultApplicationProblemPlusJSONResponse) VisitGetPullRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePullRequestRequestObject struct {
+	Id   Id `json:"id"`
+	Body *UpdatePullRequestJSONRequestBody
+}
+
+type UpdatePullRequestResponseObject interface {
+	VisitUpdatePullRequestResponse(w http.ResponseWriter) error
+}
+
+type UpdatePullRequest200JSONResponse PullRequestDetail
+
+func (response UpdatePullRequest200JSONResponse) VisitUpdatePullRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePullRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdatePullRequestdefaultApplicationProblemPlusJSONResponse) VisitUpdatePullRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateQuickRequestObject struct {
+	Body *CreateQuickJSONRequestBody
+}
+
+type CreateQuickResponseObject interface {
+	VisitCreateQuickResponse(w http.ResponseWriter) error
+}
+
+type CreateQuick201JSONResponse struct {
+	Activity Activity   `json:"activity"`
+	Parsed   QuickParse `json:"parsed"`
+}
+
+func (response CreateQuick201JSONResponse) VisitCreateQuickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateQuickdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateQuickdefaultApplicationProblemPlusJSONResponse) VisitCreateQuickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ParseQuickRequestObject struct {
+	Body *ParseQuickJSONRequestBody
+}
+
+type ParseQuickResponseObject interface {
+	VisitParseQuickResponse(w http.ResponseWriter) error
+}
+
+type ParseQuick200JSONResponse QuickParse
+
+func (response ParseQuick200JSONResponse) VisitParseQuickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ParseQuickdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ParseQuickdefaultApplicationProblemPlusJSONResponse) VisitParseQuickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSprintsRequestObject struct {
 }
 
@@ -2148,11 +3925,92 @@ func (response UpdateSprintdefaultApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
+type SyncGithubRequestObject struct {
+	Body *SyncGithubJSONRequestBody
+}
+
+type SyncGithubResponseObject interface {
+	VisitSyncGithubResponse(w http.ResponseWriter) error
+}
+
+type SyncGithub200JSONResponse SyncRun
+
+func (response SyncGithub200JSONResponse) VisitSyncGithubResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SyncGithubdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SyncGithubdefaultApplicationProblemPlusJSONResponse) VisitSyncGithubResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSyncRunsRequestObject struct {
+}
+
+type ListSyncRunsResponseObject interface {
+	VisitListSyncRunsResponse(w http.ResponseWriter) error
+}
+
+type ListSyncRuns200JSONResponse []SyncRun
+
+func (response ListSyncRuns200JSONResponse) VisitListSyncRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
 	// (GET /activities)
 	ListActivities(ctx context.Context, request ListActivitiesRequestObject) (ListActivitiesResponseObject, error)
+	// CreateActivity Catat kegiatan (status default done)
+	// (POST /activities)
+	CreateActivity(ctx context.Context, request CreateActivityRequestObject) (CreateActivityResponseObject, error)
+	// DeleteActivity Pindahkan ke sampah (bisa dipulihkan 30 hari)
+	// (DELETE /activities/{id})
+	DeleteActivity(ctx context.Context, request DeleteActivityRequestObject) (DeleteActivityResponseObject, error)
+
+	// (GET /activities/{id})
+	GetActivity(ctx context.Context, request GetActivityRequestObject) (GetActivityResponseObject, error)
+	// UpdateActivity Ganti seluruh isi kegiatan (kirim semua field)
+	// (PUT /activities/{id})
+	UpdateActivity(ctx context.Context, request UpdateActivityRequestObject) (UpdateActivityResponseObject, error)
+	// CompleteActivity Tandai todo selesai
+	// (POST /activities/{id}/complete)
+	CompleteActivity(ctx context.Context, request CompleteActivityRequestObject) (CompleteActivityResponseObject, error)
+	// DuplicateActivity Salin kegiatan (mis. meeting rutin) ke tanggal lain
+	// (POST /activities/{id}/duplicate)
+	DuplicateActivity(ctx context.Context, request DuplicateActivityRequestObject) (DuplicateActivityResponseObject, error)
+
+	// (POST /activities/{id}/restore)
+	RestoreActivity(ctx context.Context, request RestoreActivityRequestObject) (RestoreActivityResponseObject, error)
 
 	// (GET /backups)
 	ListBackups(ctx context.Context, request ListBackupsRequestObject) (ListBackupsResponseObject, error)
@@ -2168,6 +4026,24 @@ type StrictServerInterface interface {
 
 	// (PATCH /categories/{id})
 	UpdateCategory(ctx context.Context, request UpdateCategoryRequestObject) (UpdateCategoryResponseObject, error)
+
+	// (GET /decisions)
+	ListDecisions(ctx context.Context, request ListDecisionsRequestObject) (ListDecisionsResponseObject, error)
+
+	// (POST /decisions)
+	CreateDecision(ctx context.Context, request CreateDecisionRequestObject) (CreateDecisionResponseObject, error)
+
+	// (DELETE /decisions/{id})
+	DeleteDecision(ctx context.Context, request DeleteDecisionRequestObject) (DeleteDecisionResponseObject, error)
+
+	// (GET /decisions/{id})
+	GetDecision(ctx context.Context, request GetDecisionRequestObject) (GetDecisionResponseObject, error)
+
+	// (PUT /decisions/{id})
+	UpdateDecision(ctx context.Context, request UpdateDecisionRequestObject) (UpdateDecisionResponseObject, error)
+
+	// (POST /decisions/{id}/restore)
+	RestoreDecision(ctx context.Context, request RestoreDecisionRequestObject) (RestoreDecisionResponseObject, error)
 
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -2202,6 +4078,18 @@ type StrictServerInterface interface {
 	// (GET /pull-requests)
 	ListPullRequests(ctx context.Context, request ListPullRequestsRequestObject) (ListPullRequestsResponseObject, error)
 
+	// (GET /pull-requests/{id})
+	GetPullRequest(ctx context.Context, request GetPullRequestRequestObject) (GetPullRequestResponseObject, error)
+	// UpdatePullRequest Isi catatan, durasi review, atau pindahkan project (tidak ditimpa sync)
+	// (PATCH /pull-requests/{id})
+	UpdatePullRequest(ctx context.Context, request UpdatePullRequestRequestObject) (UpdatePullRequestResponseObject, error)
+	// CreateQuick Catat dari satu baris teks, mis. `Diskusi refund QRIS #wawawa @keputusan 45m kemarin`
+	// (POST /quick)
+	CreateQuick(ctx context.Context, request CreateQuickRequestObject) (CreateQuickResponseObject, error)
+	// ParseQuick Kenali teks catat cepat tanpa menyimpan (untuk preview)
+	// (POST /quick/parse)
+	ParseQuick(ctx context.Context, request ParseQuickRequestObject) (ParseQuickResponseObject, error)
+
 	// (GET /sprints)
 	ListSprints(ctx context.Context, request ListSprintsRequestObject) (ListSprintsResponseObject, error)
 
@@ -2213,6 +4101,12 @@ type StrictServerInterface interface {
 
 	// (PATCH /sprints/{id})
 	UpdateSprint(ctx context.Context, request UpdateSprintRequestObject) (UpdateSprintResponseObject, error)
+	// SyncGithub Tarik review PR dari GitHub (pakai login `gh`)
+	// (POST /sync/github)
+	SyncGithub(ctx context.Context, request SyncGithubRequestObject) (SyncGithubResponseObject, error)
+
+	// (GET /sync/runs)
+	ListSyncRuns(ctx context.Context, request ListSyncRunsRequestObject) (ListSyncRunsResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -2273,6 +4167,210 @@ func (sh *strictHandler) ListActivities(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListActivitiesResponseObject); ok {
 		if err := validResponse.VisitListActivitiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateActivity operation middleware
+func (sh *strictHandler) CreateActivity(w http.ResponseWriter, r *http.Request) {
+	var request CreateActivityRequestObject
+
+	var body CreateActivityJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateActivity(ctx, request.(CreateActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateActivityResponseObject); ok {
+		if err := validResponse.VisitCreateActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteActivity operation middleware
+func (sh *strictHandler) DeleteActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	var request DeleteActivityRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteActivity(ctx, request.(DeleteActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteActivityResponseObject); ok {
+		if err := validResponse.VisitDeleteActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetActivity operation middleware
+func (sh *strictHandler) GetActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetActivityRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetActivity(ctx, request.(GetActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetActivityResponseObject); ok {
+		if err := validResponse.VisitGetActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateActivity operation middleware
+func (sh *strictHandler) UpdateActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	var request UpdateActivityRequestObject
+
+	request.Id = id
+
+	var body UpdateActivityJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateActivity(ctx, request.(UpdateActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateActivityResponseObject); ok {
+		if err := validResponse.VisitUpdateActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CompleteActivity operation middleware
+func (sh *strictHandler) CompleteActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	var request CompleteActivityRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CompleteActivity(ctx, request.(CompleteActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompleteActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompleteActivityResponseObject); ok {
+		if err := validResponse.VisitCompleteActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DuplicateActivity operation middleware
+func (sh *strictHandler) DuplicateActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	var request DuplicateActivityRequestObject
+
+	request.Id = id
+
+	var body DuplicateActivityJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DuplicateActivity(ctx, request.(DuplicateActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DuplicateActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DuplicateActivityResponseObject); ok {
+		if err := validResponse.VisitDuplicateActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreActivity operation middleware
+func (sh *strictHandler) RestoreActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	var request RestoreActivityRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RestoreActivity(ctx, request.(RestoreActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreActivityResponseObject); ok {
+		if err := validResponse.VisitRestoreActivityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2411,6 +4509,174 @@ func (sh *strictHandler) UpdateCategory(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCategoryResponseObject); ok {
 		if err := validResponse.VisitUpdateCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDecisions operation middleware
+func (sh *strictHandler) ListDecisions(w http.ResponseWriter, r *http.Request, params ListDecisionsParams) {
+	var request ListDecisionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListDecisions(ctx, request.(ListDecisionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDecisions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDecisionsResponseObject); ok {
+		if err := validResponse.VisitListDecisionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDecision operation middleware
+func (sh *strictHandler) CreateDecision(w http.ResponseWriter, r *http.Request) {
+	var request CreateDecisionRequestObject
+
+	var body CreateDecisionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateDecision(ctx, request.(CreateDecisionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDecision")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDecisionResponseObject); ok {
+		if err := validResponse.VisitCreateDecisionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDecision operation middleware
+func (sh *strictHandler) DeleteDecision(w http.ResponseWriter, r *http.Request, id Id) {
+	var request DeleteDecisionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteDecision(ctx, request.(DeleteDecisionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDecision")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDecisionResponseObject); ok {
+		if err := validResponse.VisitDeleteDecisionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDecision operation middleware
+func (sh *strictHandler) GetDecision(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetDecisionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetDecision(ctx, request.(GetDecisionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDecision")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDecisionResponseObject); ok {
+		if err := validResponse.VisitGetDecisionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateDecision operation middleware
+func (sh *strictHandler) UpdateDecision(w http.ResponseWriter, r *http.Request, id Id) {
+	var request UpdateDecisionRequestObject
+
+	request.Id = id
+
+	var body UpdateDecisionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateDecision(ctx, request.(UpdateDecisionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateDecision")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateDecisionResponseObject); ok {
+		if err := validResponse.VisitUpdateDecisionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreDecision operation middleware
+func (sh *strictHandler) RestoreDecision(w http.ResponseWriter, r *http.Request, id Id) {
+	var request RestoreDecisionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RestoreDecision(ctx, request.(RestoreDecisionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreDecision")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreDecisionResponseObject); ok {
+		if err := validResponse.VisitRestoreDecisionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2732,6 +4998,127 @@ func (sh *strictHandler) ListPullRequests(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetPullRequest operation middleware
+func (sh *strictHandler) GetPullRequest(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetPullRequestRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPullRequest(ctx, request.(GetPullRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPullRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPullRequestResponseObject); ok {
+		if err := validResponse.VisitGetPullRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdatePullRequest operation middleware
+func (sh *strictHandler) UpdatePullRequest(w http.ResponseWriter, r *http.Request, id Id) {
+	var request UpdatePullRequestRequestObject
+
+	request.Id = id
+
+	var body UpdatePullRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdatePullRequest(ctx, request.(UpdatePullRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdatePullRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdatePullRequestResponseObject); ok {
+		if err := validResponse.VisitUpdatePullRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateQuick operation middleware
+func (sh *strictHandler) CreateQuick(w http.ResponseWriter, r *http.Request) {
+	var request CreateQuickRequestObject
+
+	var body CreateQuickJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateQuick(ctx, request.(CreateQuickRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateQuick")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateQuickResponseObject); ok {
+		if err := validResponse.VisitCreateQuickResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ParseQuick operation middleware
+func (sh *strictHandler) ParseQuick(w http.ResponseWriter, r *http.Request) {
+	var request ParseQuickRequestObject
+
+	var body ParseQuickJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ParseQuick(ctx, request.(ParseQuickRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ParseQuick")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ParseQuickResponseObject); ok {
+		if err := validResponse.VisitParseQuickResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListSprints operation middleware
 func (sh *strictHandler) ListSprints(w http.ResponseWriter, r *http.Request) {
 	var request ListSprintsRequestObject
@@ -2844,57 +5231,140 @@ func (sh *strictHandler) UpdateSprint(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
+// SyncGithub operation middleware
+func (sh *strictHandler) SyncGithub(w http.ResponseWriter, r *http.Request) {
+	var request SyncGithubRequestObject
+
+	var body SyncGithubJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SyncGithub(ctx, request.(SyncGithubRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SyncGithub")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SyncGithubResponseObject); ok {
+		if err := validResponse.VisitSyncGithubResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSyncRuns operation middleware
+func (sh *strictHandler) ListSyncRuns(w http.ResponseWriter, r *http.Request) {
+	var request ListSyncRunsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSyncRuns(ctx, request.(ListSyncRunsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSyncRuns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSyncRunsResponseObject); ok {
+		if err := validResponse.VisitListSyncRunsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"q+juzd1/BgA=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

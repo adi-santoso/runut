@@ -10,6 +10,7 @@ import (
 
 	"catatanku/internal/backup"
 	"catatanku/internal/config"
+	"catatanku/internal/prsync"
 	"catatanku/internal/sprint"
 	"catatanku/internal/store"
 
@@ -22,6 +23,7 @@ type Server struct {
 	Pool    *pgxpool.Pool
 	Sprints *sprint.Service
 	Backups *backup.Service
+	Sync    *prsync.Service
 	Loc     *time.Location
 }
 
@@ -363,21 +365,9 @@ func (s *Server) ListActivities(ctx context.Context, r ListActivitiesRequestObje
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]int64, len(rows))
-	for i, a := range rows {
-		ids[i] = a.ID
-	}
-	links, err := q.ListLinks(ctx, store.ListLinksParams{EntityType: store.LinkEntityActivity, Ids: ids})
+	items, err := activityOut(ctx, q, rows)
 	if err != nil {
 		return nil, err
-	}
-	byID := map[int64][]Link{}
-	for _, l := range links {
-		byID[l.EntityID] = append(byID[l.EntityID], Link{Url: l.Url, Label: l.Label})
-	}
-	items := make([]Activity, len(rows))
-	for i, a := range rows {
-		items[i] = toActivity(a, byID[a.ID])
 	}
 	return ListActivities200JSONResponse{Items: items, Page: page, PerPage: per}, nil
 }

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ExternalLink } from 'lucide-react'
 import { api, unwrap } from '@/api/client'
 import { formatDate, formatRange } from '@/lib'
+import { ActivityList } from '@/components/ActivityList'
 
 /** Halaman awal tahap M1: memastikan data hasil impor terbaca lewat API. Diganti dashboard penuh di M3. */
 export function Home() {
@@ -12,6 +13,11 @@ export function Home() {
     queryKey: ['prs', 'sprint', cur?.number],
     enabled: !!cur,
     queryFn: () => unwrap(api.GET('/pull-requests', { params: { query: { period: 'sprint:current', per_page: 500 } } })),
+  })
+
+  const recent = useQuery({
+    queryKey: ['activities', 'recent'],
+    queryFn: () => unwrap(api.GET('/activities', { params: { query: { per_page: 15 } } })),
   })
 
   if (meta.isError) return <ErrorBox message={(meta.error as Error).message} />
@@ -35,6 +41,11 @@ export function Home() {
         <Stat label="PR direview" value={counts.pull_requests} />
         <Stat label="PR sprint ini" value={prs.data?.items.length ?? '–'} />
         <Stat label="Rentang data" value={`${formatDate(counts.first_date)} – ${formatDate(counts.last_date)}`} small />
+      </section>
+
+      <section className="card px-5 pb-2 pt-5">
+        <h2 className="font-semibold">Kegiatan terbaru</h2>
+        <ActivityList items={recent.data?.items ?? []} empty="Belum ada kegiatan. Tekan ⌘K untuk mencatat." />
       </section>
 
       <section className="grid gap-5 xl:grid-cols-2">
