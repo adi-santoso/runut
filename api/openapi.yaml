@@ -1,0 +1,578 @@
+openapi: 3.0.3
+info:
+  title: catatanku API
+  version: 0.1.0
+  description: |
+    API lokal catatanku — log kerja tech lead. Semua pencatatan (web, Claude, AI lain) lewat API ini.
+    Tanggal memakai zona Asia/Jakarta. Periode bisa diberikan sebagai `from`/`to` atau `period`
+    (`sprint:14`, `sprint:current`, `month:2026-11`).
+servers:
+  - url: http://localhost:7777/api/v1
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      tags: [sistem]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /meta:
+    get:
+      operationId: getMeta
+      tags: [sistem]
+      summary: Data acuan untuk form (kategori, project, orang, sprint berjalan, ringkasan jumlah data)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meta" }
+
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [master]
+      parameters:
+        - { name: include_archived, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Project" } }
+    post:
+      operationId: createProject
+      tags: [master]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectInput" }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /projects/{id}:
+    patch:
+      operationId: updateProject
+      tags: [master]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectPatch" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /projects/{id}/repos:
+    post:
+      operationId: addProjectRepo
+      tags: [master]
+      summary: Petakan repo GitHub ke project (pola `owner/repo` atau `owner/prefix*`)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pattern]
+              properties: { pattern: { type: string, example: "konnco/wawawa-payment-bridge*" } }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRepo" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /projects/{id}/repos/{repoId}:
+    delete:
+      operationId: deleteProjectRepo
+      tags: [master]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: repoId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204": { description: Dihapus }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [master]
+      parameters:
+        - { name: include_archived, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Category" } }
+    post:
+      operationId: createCategory
+      tags: [master]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryInput" }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /categories/{id}:
+    patch:
+      operationId: updateCategory
+      tags: [master]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryPatch" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /people:
+    get:
+      operationId: listPeople
+      tags: [master]
+      parameters:
+        - { name: include_inactive, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Person" } }
+    post:
+      operationId: createPerson
+      tags: [master]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonInput" }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Person" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /people/{id}:
+    patch:
+      operationId: updatePerson
+      tags: [master]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonPatch" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Person" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /sprints:
+    get:
+      operationId: listSprints
+      tags: [sprint]
+      responses:
+        "200":
+          description: Terbaru dulu
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Sprint" } }
+    post:
+      operationId: createSprint
+      tags: [sprint]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SprintInput" }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sprint" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /sprints/current:
+    get:
+      operationId: getCurrentSprint
+      tags: [sprint]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sprint" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /sprints/{id}:
+    patch:
+      operationId: updateSprint
+      tags: [sprint]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SprintPatch" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sprint" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /activities:
+    get:
+      operationId: listActivities
+      tags: [pencatatan]
+      parameters:
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+        - { $ref: "#/components/parameters/Period" }
+        - { name: project_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: category_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: open, in: query, description: "true = hanya yang belum Done (todo)", schema: { type: boolean } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PerPage" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityPage" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /pull-requests:
+    get:
+      operationId: listPullRequests
+      tags: [review-pr]
+      parameters:
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+        - { $ref: "#/components/parameters/Period" }
+        - { name: project_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: result, in: query, schema: { $ref: "#/components/schemas/ReviewResult" } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PerPage" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PullRequestPage" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /backups:
+    get:
+      operationId: listBackups
+      tags: [sistem]
+      responses:
+        "200":
+          description: Terbaru dulu
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Backup" } }
+    post:
+      operationId: createBackup
+      tags: [sistem]
+      responses:
+        "201":
+          description: Backup dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Backup" }
+        default: { $ref: "#/components/responses/Problem" }
+
+components:
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    From: { name: from, in: query, schema: { type: string, format: date } }
+    To: { name: to, in: query, schema: { type: string, format: date } }
+    Period:
+      name: period
+      in: query
+      description: "`sprint:<nomor>`, `sprint:current`, atau `month:YYYY-MM`. Mengabaikan from/to."
+      schema: { type: string, example: "sprint:13" }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    PerPage: { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+
+  responses:
+    Problem:
+      description: Error (RFC 7807)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  schemas:
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+
+    Health:
+      type: object
+      required: [status, version, database]
+      properties:
+        status: { type: string, example: ok }
+        version: { type: string }
+        database: { type: string, example: ok }
+
+    Meta:
+      type: object
+      required: [categories, projects, people, counts, today]
+      properties:
+        today: { type: string, format: date }
+        current_sprint: { $ref: "#/components/schemas/Sprint" }
+        categories: { type: array, items: { $ref: "#/components/schemas/Category" } }
+        projects: { type: array, items: { $ref: "#/components/schemas/Project" } }
+        people: { type: array, items: { $ref: "#/components/schemas/Person" } }
+        counts:
+          type: object
+          required: [activities, pull_requests, decisions, first_date, last_date]
+          properties:
+            activities: { type: integer }
+            pull_requests: { type: integer }
+            decisions: { type: integer }
+            first_date: { type: string, format: date }
+            last_date: { type: string, format: date }
+
+    Project:
+      type: object
+      required: [id, name, archived, repos]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        color: { type: string, nullable: true }
+        archived: { type: boolean }
+        repos: { type: array, items: { $ref: "#/components/schemas/ProjectRepo" } }
+    ProjectRepo:
+      type: object
+      required: [id, project_id, pattern]
+      properties:
+        id: { type: integer, format: int64 }
+        project_id: { type: integer, format: int64 }
+        pattern: { type: string }
+    ProjectInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        color: { type: string }
+    ProjectPatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        color: { type: string }
+        archived: { type: boolean }
+
+    Category:
+      type: object
+      required: [id, name, sort_order, is_system, archived]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        color: { type: string, nullable: true }
+        icon: { type: string, nullable: true }
+        sort_order: { type: integer }
+        is_system: { type: boolean }
+        archived: { type: boolean }
+    CategoryInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        color: { type: string }
+        icon: { type: string }
+        sort_order: { type: integer }
+    CategoryPatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        color: { type: string }
+        icon: { type: string }
+        sort_order: { type: integer }
+        archived: { type: boolean }
+
+    Person:
+      type: object
+      required: [id, name, active]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        github_login: { type: string, nullable: true }
+        role: { type: string, nullable: true }
+        active: { type: boolean }
+        notes: { type: string, nullable: true }
+    PersonInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        github_login: { type: string }
+        role: { type: string }
+        notes: { type: string }
+    PersonPatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        github_login: { type: string }
+        role: { type: string }
+        active: { type: boolean }
+        notes: { type: string }
+
+    Sprint:
+      type: object
+      required: [id, number, name, start_date, end_date, effective_end, is_current]
+      properties:
+        id: { type: integer, format: int64 }
+        number: { type: integer }
+        name: { type: string }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date, description: Hari kerja terakhir }
+        effective_end:
+          type: string
+          format: date
+          description: Batas data untuk statistik (sehari sebelum sprint berikutnya mulai; akhir pekan ikut sprint ini)
+        goal: { type: string, nullable: true }
+        is_current: { type: boolean }
+    SprintInput:
+      type: object
+      required: [number, start_date, end_date]
+      properties:
+        number: { type: integer }
+        name: { type: string }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        goal: { type: string }
+    SprintPatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        goal: { type: string }
+        shift_following:
+          type: boolean
+          default: true
+          description: Geser sprint sesudahnya sebanyak pergeseran tanggal selesai
+
+    ActivityStatus: { type: string, enum: [todo, in_progress, blocked, done] }
+    Priority: { type: string, enum: [rendah, sedang, tinggi] }
+    Link:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string }
+        label: { type: string, nullable: true }
+    Activity:
+      type: object
+      required: [id, date, category_id, category_name, title, status, tags, source, links]
+      properties:
+        id: { type: integer, format: int64 }
+        date: { type: string, format: date }
+        start_time: { type: string, nullable: true, example: "09:00" }
+        end_time: { type: string, nullable: true, example: "10:30" }
+        duration_min: { type: integer, nullable: true }
+        project_id: { type: integer, format: int64, nullable: true }
+        project_name: { type: string, nullable: true }
+        category_id: { type: integer, format: int64 }
+        category_name: { type: string }
+        title: { type: string }
+        notes: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/ActivityStatus" }
+        priority: { $ref: "#/components/schemas/Priority" }
+        deadline: { type: string, format: date, nullable: true }
+        completed_at: { type: string, format: date-time, nullable: true }
+        tags: { type: array, items: { type: string } }
+        source: { type: string }
+        links: { type: array, items: { $ref: "#/components/schemas/Link" } }
+    ActivityPage:
+      type: object
+      required: [items, page, per_page]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Activity" } }
+        page: { type: integer }
+        per_page: { type: integer }
+
+    ReviewResult: { type: string, enum: [approved, changes_requested, commented] }
+    PullRequest:
+      type: object
+      required: [id, repo, number, url, title, review_date, result, review_round, my_comment_count]
+      properties:
+        id: { type: integer, format: int64 }
+        repo: { type: string }
+        number: { type: integer }
+        url: { type: string }
+        title: { type: string }
+        author_login: { type: string, nullable: true }
+        project_id: { type: integer, format: int64, nullable: true }
+        project_name: { type: string, nullable: true }
+        state: { type: string, nullable: true, enum: [open, merged, closed] }
+        base_ref: { type: string, nullable: true }
+        changed_files: { type: integer, nullable: true }
+        commits_count: { type: integer, nullable: true }
+        additions: { type: integer, nullable: true }
+        deletions: { type: integer, nullable: true }
+        review_date: { type: string, format: date }
+        result: { $ref: "#/components/schemas/ReviewResult" }
+        review_round: { type: integer }
+        my_comment_count: { type: integer }
+        review_minutes: { type: integer, nullable: true }
+        notes: { type: string, nullable: true }
+    PullRequestPage:
+      type: object
+      required: [items, page, per_page]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PullRequest" } }
+        page: { type: integer }
+        per_page: { type: integer }
+
+    Backup:
+      type: object
+      required: [file, size_bytes, created_at]
+      properties:
+        file: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }

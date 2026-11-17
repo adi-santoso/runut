@@ -1,0 +1,11 @@
+.DS_Store
+/bin/
+/backup/
+/.backup/
+/web/node_modules/
+/web/dist/*
+!/web/dist/.gitkeep
+*.xlsx
+!/arsip/*.xlsx
+.env
+/web/tsconfig.tsbuildinfo
