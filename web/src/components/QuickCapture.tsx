@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CornerDownLeft, PenLine } from 'lucide-react'
-import { api, unwrap, type ActivityInput } from '@/api/client'
+import { api, unwrap, type ActivityInput, type SearchResult } from '@/api/client'
 import { useQuick } from '@/api/hooks'
 import { formatDay, formatMinutes } from '@/lib'
 import { Button, Dialog, ErrorText, statusLabel } from './ui'
+import { SearchPanel } from './SearchPanel'
+
+export type PaletteMode = 'catat' | 'cari'
 
 const kindLabel: Record<string, string> = {
   project: 'project', category: 'kategori', duration: 'durasi', time: 'jam', date: 'tanggal',
@@ -13,10 +16,16 @@ const kindLabel: Record<string, string> = {
 
 export function QuickCapture({
   open,
+  mode,
+  onMode,
+  onOpenResult,
   onClose,
   onFullForm,
 }: {
   open: boolean
+  mode: PaletteMode
+  onMode: (m: PaletteMode) => void
+  onOpenResult: (r: SearchResult) => void
   onClose: () => void
   onFullForm: (initial: Partial<ActivityInput>) => void
 }) {
@@ -48,8 +57,29 @@ export function QuickCapture({
     quick.mutate(text, { onSuccess: () => onClose() })
   }
 
+  const tabs = (
+    <div className="mb-3 inline-flex rounded-lg border border-line bg-sunken/60 p-0.5 text-xs" role="tablist">
+      {(['catat', 'cari'] as const).map((m) => (
+        <button key={m} role="tab" aria-selected={mode === m} onClick={() => onMode(m)}
+          className={`rounded-md px-3 py-1 ${mode === m ? 'bg-surface font-medium text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>
+          {m === 'catat' ? 'Catat' : 'Cari'} <kbd className="ml-1 text-[10px] text-faint">⌘{m === 'catat' ? 'K' : '/'}</kbd>
+        </button>
+      ))}
+    </div>
+  )
+
+  if (mode === 'cari') {
+    return (
+      <Dialog open={open} onClose={onClose} title="Cari" wide>
+        {tabs}
+        <SearchPanel key={String(open)} onOpen={onOpenResult} />
+      </Dialog>
+    )
+  }
+
   return (
     <Dialog open={open} onClose={onClose} title="Catat cepat" wide>
+      {tabs}
       <input
         autoFocus
         value={text}

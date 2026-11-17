@@ -271,6 +271,8 @@ paths:
         - { name: project_id, in: query, schema: { type: integer, format: int64 } }
         - { name: category_id, in: query, schema: { type: integer, format: int64 } }
         - { name: open, in: query, description: "true = hanya yang belum Done (todo)", schema: { type: boolean } }
+        - { name: person_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: q, in: query, description: Kata kunci (judul, catatan, project), schema: { type: string } }
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/PerPage" }
       responses:
@@ -518,6 +520,9 @@ paths:
         - { $ref: "#/components/parameters/Period" }
         - { name: project_id, in: query, schema: { type: integer, format: int64 } }
         - { name: result, in: query, schema: { $ref: "#/components/schemas/ReviewResult" } }
+        - { name: author, in: query, description: Username GitHub author, schema: { type: string } }
+        - { name: min_round, in: query, description: "2 = hanya PR yang perlu revisi", schema: { type: integer, minimum: 1 } }
+        - { name: q, in: query, description: Kata kunci (judul, repo, nomor, author, catatan), schema: { type: string } }
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/PerPage" }
       responses:
@@ -594,6 +599,97 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/SyncRun" } }
+
+  /stats/summary:
+    get:
+      operationId: getStatsSummary
+      tags: [tampilan]
+      summary: Angka dashboard + ringkasan naratif untuk satu periode (default sprint berjalan)
+      parameters:
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+        - { $ref: "#/components/parameters/Period" }
+        - { name: project_id, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StatsSummary" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /timeline:
+    get:
+      operationId: getTimeline
+      tags: [tampilan]
+      summary: Per hari — kegiatan, review PR, dan keputusan teknis (default 14 hari terakhir)
+      parameters:
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+        - { $ref: "#/components/parameters/Period" }
+        - { name: project_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: person_id, in: query, description: Orang yang terlibat / author PR, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Hari terbaru dulu; hanya hari yang ada catatannya
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Timeline" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /follow-ups:
+    get:
+      operationId: getFollowUps
+      tags: [tampilan]
+      summary: Todo terbuka + PR yang masih menunggu perbaikan author (30 hari terakhir)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FollowUps" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /search:
+    get:
+      operationId: search
+      tags: [tampilan]
+      summary: Cari kegiatan, PR, dan keputusan teknis (semua kata harus cocok)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        "200":
+          description: Terbaru dulu
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SearchResult" } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /trash:
+    get:
+      operationId: listTrash
+      tags: [sampah]
+      summary: Kegiatan & keputusan yang dihapus (dihapus permanen otomatis setelah 30 hari)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TrashItem" } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /trash/{kind}/{id}:
+    delete:
+      operationId: purgeTrash
+      tags: [sampah]
+      summary: Hapus permanen satu item dari sampah (tidak bisa dibatalkan)
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [activity, decision] } }
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "204": { description: Dihapus permanen }
+        default: { $ref: "#/components/responses/Problem" }
 
   /backups:
     get:
@@ -860,11 +956,12 @@ components:
         notes: { type: string, nullable: true }
     PullRequestPage:
       type: object
-      required: [items, page, per_page]
+      required: [items, page, per_page, total]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/PullRequest" } }
         page: { type: integer }
         per_page: { type: integer }
+        total: { type: integer }
 
     PersonRef:
       type: object
@@ -1010,3 +1107,147 @@ components:
         file: { type: string }
         size_bytes: { type: integer, format: int64 }
         created_at: { type: string, format: date-time }
+
+    PeriodInfo:
+      type: object
+      required: [kind, from, to, label, running, workdays]
+      properties:
+        kind: { type: string, enum: [sprint, month, custom] }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        label: { type: string, example: Sprint 14 }
+        sprint: { $ref: "#/components/schemas/Sprint" }
+        running: { type: boolean, description: Periode mencakup hari ini }
+        workdays: { type: integer, description: Hari kerja (Sen–Jum) dalam periode }
+    PrStats:
+      type: object
+      required: [total, approved_direct, needed_revision, waiting_author, commented_only, projects, comments, commits, changed_files, additions, deletions]
+      properties:
+        total: { type: integer }
+        approved_direct: { type: integer, description: Approve di ronde pertama (hanya untuk laporan pribadi) }
+        needed_revision: { type: integer, description: Pernah request changes }
+        waiting_author: { type: integer, description: Hasil terakhir request changes dan PR masih open }
+        commented_only: { type: integer }
+        projects: { type: integer }
+        comments: { type: integer }
+        commits: { type: integer }
+        changed_files: { type: integer }
+        additions: { type: integer }
+        deletions: { type: integer }
+    DailyStat:
+      type: object
+      required: [date, pull_requests, activities, decisions]
+      properties:
+        date: { type: string, format: date }
+        pull_requests: { type: integer }
+        activities: { type: integer }
+        decisions: { type: integer }
+    ProjectStat:
+      type: object
+      required: [name, pull_requests, activities, decisions]
+      properties:
+        project_id: { type: integer, format: int64, nullable: true }
+        name: { type: string }
+        color: { type: string, nullable: true }
+        pull_requests: { type: integer }
+        activities: { type: integer }
+        decisions: { type: integer }
+    CategoryStat:
+      type: object
+      required: [category_id, name, activities, minutes]
+      properties:
+        category_id: { type: integer, format: int64 }
+        name: { type: string }
+        color: { type: string, nullable: true }
+        activities: { type: integer }
+        minutes: { type: integer }
+    AuthorStat:
+      type: object
+      required: [login, pull_requests, needed_revision]
+      properties:
+        login: { type: string }
+        name: { type: string, nullable: true }
+        pull_requests: { type: integer }
+        needed_revision: { type: integer }
+    PreviousStats:
+      type: object
+      required: [period, pull_requests]
+      properties:
+        period: { $ref: "#/components/schemas/PeriodInfo" }
+        pull_requests: { type: integer }
+    StatsSummary:
+      type: object
+      required: [period, pull_requests, activities, decisions, daily, by_project, by_category, by_author, narrative]
+      properties:
+        period: { $ref: "#/components/schemas/PeriodInfo" }
+        previous: { $ref: "#/components/schemas/PreviousStats" }
+        pull_requests: { $ref: "#/components/schemas/PrStats" }
+        activities:
+          type: object
+          required: [total, done, open, minutes]
+          properties:
+            total: { type: integer }
+            done: { type: integer }
+            open: { type: integer }
+            minutes: { type: integer }
+        decisions:
+          type: object
+          required: [total]
+          properties:
+            total: { type: integer }
+        daily: { type: array, items: { $ref: "#/components/schemas/DailyStat" } }
+        by_project: { type: array, items: { $ref: "#/components/schemas/ProjectStat" } }
+        by_category: { type: array, items: { $ref: "#/components/schemas/CategoryStat" } }
+        by_author: { type: array, items: { $ref: "#/components/schemas/AuthorStat" } }
+        narrative:
+          type: object
+          required: [personal, management]
+          description: Ringkasan dari template; bagian penting ditandai **tebal** (markdown)
+          properties:
+            personal: { type: string }
+            management: { type: string }
+
+    TimelineDay:
+      type: object
+      required: [date, activities, pull_requests, decisions]
+      properties:
+        date: { type: string, format: date }
+        activities: { type: array, items: { $ref: "#/components/schemas/Activity" } }
+        pull_requests: { type: array, items: { $ref: "#/components/schemas/PullRequest" } }
+        decisions: { type: array, items: { $ref: "#/components/schemas/Decision" } }
+    Timeline:
+      type: object
+      required: [from, to, days]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        days: { type: array, items: { $ref: "#/components/schemas/TimelineDay" } }
+
+    FollowUps:
+      type: object
+      required: [open_todos, waiting_prs]
+      properties:
+        open_todos: { type: array, items: { $ref: "#/components/schemas/Activity" } }
+        waiting_prs: { type: array, items: { $ref: "#/components/schemas/PullRequest" } }
+
+    SearchResult:
+      type: object
+      required: [kind, id, date, title, subtitle]
+      properties:
+        kind: { type: string, enum: [activity, pull_request, decision] }
+        id: { type: integer, format: int64 }
+        date: { type: string, format: date }
+        title: { type: string }
+        subtitle: { type: string }
+        url: { type: string, nullable: true }
+
+    TrashItem:
+      type: object
+      required: [kind, id, date, title, deleted_at, purge_at]
+      properties:
+        kind: { type: string, enum: [activity, decision] }
+        id: { type: integer, format: int64 }
+        date: { type: string, format: date }
+        title: { type: string }
+        deleted_at: { type: string, format: date-time }
+        purge_at: { type: string, format: date-time }

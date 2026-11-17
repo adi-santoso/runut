@@ -9,6 +9,10 @@ WHERE a.deleted_at IS NULL
   AND (sqlc.narg(project_id)::bigint IS NULL OR a.project_id = sqlc.narg(project_id))
   AND (sqlc.narg(category_id)::bigint IS NULL OR a.category_id = sqlc.narg(category_id))
   AND (sqlc.narg(open_only)::bool IS NULL OR (a.status <> 'done') = sqlc.narg(open_only))
+  AND (sqlc.narg(person_id)::bigint IS NULL OR EXISTS (
+        SELECT 1 FROM activity_people ap WHERE ap.activity_id = a.id AND ap.person_id = sqlc.narg(person_id)))
+  AND (sqlc.narg(patterns)::text[] IS NULL OR
+       (a.title || ' ' || coalesce(a.notes, '') || ' ' || coalesce(p.name, '')) ILIKE ALL (sqlc.narg(patterns)::text[]))
 ORDER BY a.date DESC, a.start_time NULLS LAST, a.id
 LIMIT sqlc.arg(lim) OFFSET sqlc.arg(off);
 
@@ -32,8 +36,27 @@ WHERE (sqlc.narg(from_date)::date IS NULL OR pr.review_date >= sqlc.narg(from_da
   AND (sqlc.narg(to_date)::date IS NULL OR pr.review_date <= sqlc.narg(to_date))
   AND (sqlc.narg(project_id)::bigint IS NULL OR pr.project_id = sqlc.narg(project_id))
   AND (sqlc.narg(result)::review_result IS NULL OR pr.result = sqlc.narg(result))
+  AND (sqlc.narg(author)::text IS NULL OR lower(pr.author_login) = lower(sqlc.narg(author)))
+  AND (sqlc.narg(min_round)::int IS NULL OR pr.review_round >= sqlc.narg(min_round))
+  AND (sqlc.narg(patterns)::text[] IS NULL OR
+       (pr.title || ' ' || pr.repo || ' #' || pr.number || ' ' || coalesce(pr.author_login, '') || ' ' ||
+        coalesce(pr.notes, '') || ' ' || coalesce(p.name, '')) ILIKE ALL (sqlc.narg(patterns)::text[]))
 ORDER BY pr.review_date DESC, pr.id DESC
 LIMIT sqlc.arg(lim) OFFSET sqlc.arg(off);
+
+-- name: CountPullRequests :one
+SELECT count(*)::int
+FROM pull_requests pr
+LEFT JOIN projects p ON p.id = pr.project_id
+WHERE (sqlc.narg(from_date)::date IS NULL OR pr.review_date >= sqlc.narg(from_date))
+  AND (sqlc.narg(to_date)::date IS NULL OR pr.review_date <= sqlc.narg(to_date))
+  AND (sqlc.narg(project_id)::bigint IS NULL OR pr.project_id = sqlc.narg(project_id))
+  AND (sqlc.narg(result)::review_result IS NULL OR pr.result = sqlc.narg(result))
+  AND (sqlc.narg(author)::text IS NULL OR lower(pr.author_login) = lower(sqlc.narg(author)))
+  AND (sqlc.narg(min_round)::int IS NULL OR pr.review_round >= sqlc.narg(min_round))
+  AND (sqlc.narg(patterns)::text[] IS NULL OR
+       (pr.title || ' ' || pr.repo || ' #' || pr.number || ' ' || coalesce(pr.author_login, '') || ' ' ||
+        coalesce(pr.notes, '') || ' ' || coalesce(p.name, '')) ILIKE ALL (sqlc.narg(patterns)::text[]));
 
 -- name: InsertImportedPullRequest :one
 INSERT INTO pull_requests (repo, number, url, title, author_login, author_person_id, project_id,

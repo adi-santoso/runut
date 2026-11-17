@@ -6,8 +6,8 @@ export const useMeta = () => useQuery({ queryKey: ['meta'], queryFn: () => unwra
 /** Setelah data berubah, segarkan semua daftar yang mungkin memuatnya. */
 function useInvalidate() {
   const qc = useQueryClient()
-  return () =>
-    Promise.all(['meta', 'activities', 'decisions', 'prs', 'sync'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
+  // Datanya kecil: segarkan semua query (dashboard, timeline, PR, sampah, dst.).
+  return () => qc.invalidateQueries()
 }
 
 export function useSaveActivity() {
@@ -78,4 +78,35 @@ export function useSync() {
     mutationFn: (since?: string) => unwrap(api.POST('/sync/github', { body: since ? { since } : {} })),
     onSuccess: invalidate,
   })
+}
+
+export function useFollowUps() {
+  return useQuery({ queryKey: ['followups'], queryFn: () => unwrap(api.GET('/follow-ups')), refetchInterval: 300_000 })
+}
+
+export function useSprints() {
+  return useQuery({ queryKey: ['sprints'], queryFn: () => unwrap(api.GET('/sprints')) })
+}
+
+export function usePrDetail(id: number | null) {
+  return useQuery({
+    queryKey: ['pr', id],
+    enabled: id != null,
+    queryFn: () => unwrap(api.GET('/pull-requests/{id}', { params: { path: { id: id! } } })),
+  })
+}
+
+export function useUpdatePr() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: { notes?: string | null; review_minutes?: number | null; project_id?: number } }) =>
+      unwrap(api.PATCH('/pull-requests/{id}', { params: { path: { id } }, body })),
+    onSuccess: invalidate,
+  })
+}
+
+/** Mutasi generik yang menyegarkan semua data setelah berhasil (untuk halaman pengaturan & sampah). */
+export function useApiMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const invalidate = useInvalidate()
+  return useMutation({ mutationFn: fn, onSuccess: invalidate })
 }

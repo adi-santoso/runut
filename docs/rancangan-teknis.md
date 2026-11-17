@@ -125,13 +125,13 @@ Format error: `application/problem+json`. List memakai `?page&per_page`, filter 
 | Catat cepat | `POST /quick/parse` (teks → usulan field, untuk preview) · `POST /quick` (parse + simpan) |
 | Todo | `GET /activities?status=open` · `POST /activities/{id}/complete` |
 | Keputusan | `GET/POST /decisions` · `GET/PATCH/DELETE /decisions/{id}` · `POST /decisions/{id}/restore` |
-| PR | `GET /pull-requests` (filter project/hasil/author/q) · `GET /pull-requests/{id}` (+ review, commit) · `PATCH /pull-requests/{id}` (catatan, durasi, project) |
+| PR | `GET /pull-requests` (filter project/hasil/author/min_round/q, + total) · `GET /pull-requests/{id}` (+ review, commit) · `PATCH /pull-requests/{id}` (catatan, durasi, project) |
 | Sync | `POST /sync/github` `{since?, until?}` · `GET /sync/runs` |
 | Sprint | `GET/POST /sprints` · `PATCH /sprints/{id}` `{…, shift_following}` · `GET /sprints/current` |
 | Master | `GET/POST/PATCH /projects`, `/projects/{id}/repos` · `/categories` · `/people` |
-| Tampilan | `GET /stats/summary` · `GET /stats/daily` · `GET /stats/by-project` · `GET /stats/by-category` · `GET /timeline` · `GET /search?q=` |
+| Tampilan | `GET /stats/summary` (KPI, per hari/project/kategori/author, ringkasan naratif pribadi & manajemen, pembanding periode sebelumnya) · `GET /timeline` (default 14 hari) · `GET /follow-ups` · `GET /search?q=` |
 | Laporan | `GET /reports?period=sprint:13&audience=personal\|management&format=json\|md\|html\|xlsx` |
-| Sampah | `GET /trash` · `DELETE /trash/{type}/{id}` (hapus permanen) |
+| Sampah | `GET /trash` · `DELETE /trash/{kind}/{id}` (hapus permanen); otomatis bersih setelah 30 hari (bareng backup harian) |
 | Sistem | `GET/PATCH /settings` · `POST /backups` · `GET /backups` |
 | Dokumentasi | `GET /api/docs` (Swagger UI / Scalar dari spec yang sama) |
 

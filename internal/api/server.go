@@ -360,7 +360,8 @@ func (s *Server) ListActivities(ctx context.Context, r ListActivitiesRequestObje
 	q := s.q()
 	rows, err := q.ListActivities(ctx, store.ListActivitiesParams{
 		FromDate: from, ToDate: to, ProjectID: r.Params.ProjectId, CategoryID: r.Params.CategoryId,
-		OpenOnly: r.Params.Open, Lim: int32(per), Off: int32((page - 1) * per),
+		OpenOnly: r.Params.Open, PersonID: r.Params.PersonId, Patterns: searchPatterns(r.Params.Q),
+		Lim: int32(per), Off: int32((page - 1) * per),
 	})
 	if err != nil {
 		return nil, err
@@ -383,12 +384,27 @@ func (s *Server) ListPullRequests(ctx context.Context, r ListPullRequestsRequest
 		v := store.ReviewResult(*r.Params.Result)
 		result = &v
 	}
-	rows, err := s.q().ListPullRequests(ctx, store.ListPullRequestsParams{
-		FromDate: from, ToDate: to, ProjectID: r.Params.ProjectId, Result: result,
-		Lim: int32(per), Off: int32((page - 1) * per),
+	var minRound *int32
+	if r.Params.MinRound != nil {
+		v := int32(*r.Params.MinRound)
+		minRound = &v
+	}
+	author := emptyToNil(r.Params.Author)
+	pats := searchPatterns(r.Params.Q)
+	q := s.q()
+	rows, err := q.ListPullRequests(ctx, store.ListPullRequestsParams{
+		FromDate: from, ToDate: to, ProjectID: r.Params.ProjectId, Result: result, Author: author,
+		MinRound: minRound, Patterns: pats, Lim: int32(per), Off: int32((page - 1) * per),
 	})
 	if err != nil {
 		return nil, err
 	}
-	return ListPullRequests200JSONResponse{Items: mapSlice(rows, toPullRequest), Page: page, PerPage: per}, nil
+	total, err := q.CountPullRequests(ctx, store.CountPullRequestsParams{
+		FromDate: from, ToDate: to, ProjectID: r.Params.ProjectId, Result: result, Author: author,
+		MinRound: minRound, Patterns: pats,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ListPullRequests200JSONResponse{Items: mapSlice(rows, toPullRequest), Page: page, PerPage: per, Total: int(total)}, nil
 }

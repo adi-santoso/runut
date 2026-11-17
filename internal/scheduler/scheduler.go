@@ -10,6 +10,7 @@ import (
 	"catatanku/internal/prsync"
 	"catatanku/internal/sprint"
 	"catatanku/internal/store"
+	"catatanku/internal/trash"
 )
 
 type Scheduler struct {
@@ -54,6 +55,11 @@ func (s *Scheduler) tick(ctx context.Context) {
 			slog.Info("backup harian dibuat", "file", f.Name)
 			if n, _ := s.Backups.Prune(now); n > 0 {
 				slog.Info("backup lama dihapus", "jumlah", n)
+			}
+			if n, err := trash.PurgeExpired(ctx, s.Sync.Pool, time.Now()); err != nil {
+				slog.Error("membersihkan sampah gagal", "err", err)
+			} else if n > 0 {
+				slog.Info("sampah lama dihapus permanen", "jumlah", n)
 			}
 		}
 	}

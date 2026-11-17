@@ -111,6 +111,27 @@ func (e DecisionStatus) Valid() bool {
 	}
 }
 
+// Defines values for PeriodInfoKind.
+const (
+	PeriodInfoKindCustom PeriodInfoKind = "custom"
+	PeriodInfoKindMonth  PeriodInfoKind = "month"
+	PeriodInfoKindSprint PeriodInfoKind = "sprint"
+)
+
+// Valid indicates whether the value is a known member of the PeriodInfoKind enum.
+func (e PeriodInfoKind) Valid() bool {
+	switch e {
+	case PeriodInfoKindCustom:
+		return true
+	case PeriodInfoKindMonth:
+		return true
+	case PeriodInfoKindSprint:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Priority.
 const (
 	Rendah Priority = "rendah"
@@ -252,6 +273,63 @@ func (e ReviewResult) Valid() bool {
 	}
 }
 
+// Defines values for SearchResultKind.
+const (
+	SearchResultKindActivity    SearchResultKind = "activity"
+	SearchResultKindDecision    SearchResultKind = "decision"
+	SearchResultKindPullRequest SearchResultKind = "pull_request"
+)
+
+// Valid indicates whether the value is a known member of the SearchResultKind enum.
+func (e SearchResultKind) Valid() bool {
+	switch e {
+	case SearchResultKindActivity:
+		return true
+	case SearchResultKindDecision:
+		return true
+	case SearchResultKindPullRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrashItemKind.
+const (
+	TrashItemKindActivity TrashItemKind = "activity"
+	TrashItemKindDecision TrashItemKind = "decision"
+)
+
+// Valid indicates whether the value is a known member of the TrashItemKind enum.
+func (e TrashItemKind) Valid() bool {
+	switch e {
+	case TrashItemKindActivity:
+		return true
+	case TrashItemKindDecision:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurgeTrashParamsKind.
+const (
+	PurgeTrashParamsKindActivity PurgeTrashParamsKind = "activity"
+	PurgeTrashParamsKindDecision PurgeTrashParamsKind = "decision"
+)
+
+// Valid indicates whether the value is a known member of the PurgeTrashParamsKind enum.
+func (e PurgeTrashParamsKind) Valid() bool {
+	switch e {
+	case PurgeTrashParamsKindActivity:
+		return true
+	case PurgeTrashParamsKindDecision:
+		return true
+	default:
+		return false
+	}
+}
+
 // Activity defines model for Activity.
 type Activity struct {
 	CategoryId   int64               `json:"category_id"`
@@ -319,6 +397,14 @@ type ActivityPage struct {
 // ActivityStatus defines model for ActivityStatus.
 type ActivityStatus string
 
+// AuthorStat defines model for AuthorStat.
+type AuthorStat struct {
+	Login          string  `json:"login"`
+	Name           *string `json:"name,omitempty"`
+	NeededRevision int     `json:"needed_revision"`
+	PullRequests   int     `json:"pull_requests"`
+}
+
 // Backup defines model for Backup.
 type Backup struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -352,6 +438,23 @@ type CategoryPatch struct {
 	Icon      *string `json:"icon,omitempty"`
 	Name      *string `json:"name,omitempty"`
 	SortOrder *int    `json:"sort_order,omitempty"`
+}
+
+// CategoryStat defines model for CategoryStat.
+type CategoryStat struct {
+	Activities int     `json:"activities"`
+	CategoryId int64   `json:"category_id"`
+	Color      *string `json:"color,omitempty"`
+	Minutes    int     `json:"minutes"`
+	Name       string  `json:"name"`
+}
+
+// DailyStat defines model for DailyStat.
+type DailyStat struct {
+	Activities   int                `json:"activities"`
+	Date         openapi_types.Date `json:"date"`
+	Decisions    int                `json:"decisions"`
+	PullRequests int                `json:"pull_requests"`
 }
 
 // Decision defines model for Decision.
@@ -402,6 +505,12 @@ type DecisionPage struct {
 // DecisionStatus defines model for DecisionStatus.
 type DecisionStatus string
 
+// FollowUps defines model for FollowUps.
+type FollowUps struct {
+	OpenTodos  []Activity    `json:"open_todos"`
+	WaitingPrs []PullRequest `json:"waiting_prs"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	// Database Example: ok
@@ -439,6 +548,26 @@ type Meta struct {
 	Projects      []Project          `json:"projects"`
 	Today         openapi_types.Date `json:"today"`
 }
+
+// PeriodInfo defines model for PeriodInfo.
+type PeriodInfo struct {
+	From openapi_types.Date `json:"from"`
+	Kind PeriodInfoKind     `json:"kind"`
+
+	// Label Example: Sprint 14
+	Label string `json:"label"`
+
+	// Running Periode mencakup hari ini
+	Running bool               `json:"running"`
+	Sprint  *Sprint            `json:"sprint,omitempty"`
+	To      openapi_types.Date `json:"to"`
+
+	// Workdays Hari kerja (Sen–Jum) dalam periode
+	Workdays int `json:"workdays"`
+}
+
+// PeriodInfoKind defines model for PeriodInfo.Kind.
+type PeriodInfoKind string
 
 // Person defines model for Person.
 type Person struct {
@@ -493,6 +622,33 @@ type PrReview struct {
 	SubmittedAt time.Time `json:"submitted_at"`
 }
 
+// PrStats defines model for PrStats.
+type PrStats struct {
+	Additions int `json:"additions"`
+
+	// ApprovedDirect Approve di ronde pertama (hanya untuk laporan pribadi)
+	ApprovedDirect int `json:"approved_direct"`
+	ChangedFiles   int `json:"changed_files"`
+	CommentedOnly  int `json:"commented_only"`
+	Comments       int `json:"comments"`
+	Commits        int `json:"commits"`
+	Deletions      int `json:"deletions"`
+
+	// NeededRevision Pernah request changes
+	NeededRevision int `json:"needed_revision"`
+	Projects       int `json:"projects"`
+	Total          int `json:"total"`
+
+	// WaitingAuthor Hasil terakhir request changes dan PR masih open
+	WaitingAuthor int `json:"waiting_author"`
+}
+
+// PreviousStats defines model for PreviousStats.
+type PreviousStats struct {
+	Period       PeriodInfo `json:"period"`
+	PullRequests int        `json:"pull_requests"`
+}
+
 // Priority defines model for Priority.
 type Priority string
 
@@ -530,6 +686,16 @@ type ProjectRepo struct {
 	Id        int64  `json:"id"`
 	Pattern   string `json:"pattern"`
 	ProjectId int64  `json:"project_id"`
+}
+
+// ProjectStat defines model for ProjectStat.
+type ProjectStat struct {
+	Activities   int     `json:"activities"`
+	Color        *string `json:"color,omitempty"`
+	Decisions    int     `json:"decisions"`
+	Name         string  `json:"name"`
+	ProjectId    *int64  `json:"project_id,omitempty"`
+	PullRequests int     `json:"pull_requests"`
 }
 
 // PullRequest defines model for PullRequest.
@@ -597,6 +763,7 @@ type PullRequestPage struct {
 	Items   []PullRequest `json:"items"`
 	Page    int           `json:"page"`
 	PerPage int           `json:"per_page"`
+	Total   int           `json:"total"`
 }
 
 // QuickInput defines model for QuickInput.
@@ -631,6 +798,19 @@ type QuickTokenKind string
 
 // ReviewResult defines model for ReviewResult.
 type ReviewResult string
+
+// SearchResult defines model for SearchResult.
+type SearchResult struct {
+	Date     openapi_types.Date `json:"date"`
+	Id       int64              `json:"id"`
+	Kind     SearchResultKind   `json:"kind"`
+	Subtitle string             `json:"subtitle"`
+	Title    string             `json:"title"`
+	Url      *string            `json:"url,omitempty"`
+}
+
+// SearchResultKind defines model for SearchResult.Kind.
+type SearchResultKind string
 
 // Sprint defines model for Sprint.
 type Sprint struct {
@@ -667,6 +847,32 @@ type SprintPatch struct {
 	StartDate      *openapi_types.Date `json:"start_date,omitempty"`
 }
 
+// StatsSummary defines model for StatsSummary.
+type StatsSummary struct {
+	Activities struct {
+		Done    int `json:"done"`
+		Minutes int `json:"minutes"`
+		Open    int `json:"open"`
+		Total   int `json:"total"`
+	} `json:"activities"`
+	ByAuthor   []AuthorStat   `json:"by_author"`
+	ByCategory []CategoryStat `json:"by_category"`
+	ByProject  []ProjectStat  `json:"by_project"`
+	Daily      []DailyStat    `json:"daily"`
+	Decisions  struct {
+		Total int `json:"total"`
+	} `json:"decisions"`
+
+	// Narrative Ringkasan dari template; bagian penting ditandai **tebal** (markdown)
+	Narrative struct {
+		Management string `json:"management"`
+		Personal   string `json:"personal"`
+	} `json:"narrative"`
+	Period       PeriodInfo     `json:"period"`
+	Previous     *PreviousStats `json:"previous,omitempty"`
+	PullRequests PrStats        `json:"pull_requests"`
+}
+
 // SyncRun defines model for SyncRun.
 type SyncRun struct {
 	Added      *int                `json:"added,omitempty"`
@@ -680,6 +886,34 @@ type SyncRun struct {
 	Until      *openapi_types.Date `json:"until,omitempty"`
 	Updated    *int                `json:"updated,omitempty"`
 }
+
+// Timeline defines model for Timeline.
+type Timeline struct {
+	Days []TimelineDay      `json:"days"`
+	From openapi_types.Date `json:"from"`
+	To   openapi_types.Date `json:"to"`
+}
+
+// TimelineDay defines model for TimelineDay.
+type TimelineDay struct {
+	Activities   []Activity         `json:"activities"`
+	Date         openapi_types.Date `json:"date"`
+	Decisions    []Decision         `json:"decisions"`
+	PullRequests []PullRequest      `json:"pull_requests"`
+}
+
+// TrashItem defines model for TrashItem.
+type TrashItem struct {
+	Date      openapi_types.Date `json:"date"`
+	DeletedAt time.Time          `json:"deleted_at"`
+	Id        int64              `json:"id"`
+	Kind      TrashItemKind      `json:"kind"`
+	PurgeAt   time.Time          `json:"purge_at"`
+	Title     string             `json:"title"`
+}
+
+// TrashItemKind defines model for TrashItem.Kind.
+type TrashItemKind string
 
 // From defines model for From.
 type From = openapi_types.Date
@@ -710,7 +944,11 @@ type ListActivitiesParams struct {
 	CategoryId *int64  `form:"category_id,omitempty" json:"category_id,omitempty"`
 
 	// Open true = hanya yang belum Done (todo)
-	Open    *bool    `form:"open,omitempty" json:"open,omitempty"`
+	Open     *bool  `form:"open,omitempty" json:"open,omitempty"`
+	PersonId *int64 `form:"person_id,omitempty" json:"person_id,omitempty"`
+
+	// Q Kata kunci (judul
+	Q       *string  `form:"q,omitempty" json:"q,omitempty"`
 	Page    *Page    `form:"page,omitempty" json:"page,omitempty"`
 	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
@@ -766,8 +1004,17 @@ type ListPullRequestsParams struct {
 	Period    *Period       `form:"period,omitempty" json:"period,omitempty"`
 	ProjectId *int64        `form:"project_id,omitempty" json:"project_id,omitempty"`
 	Result    *ReviewResult `form:"result,omitempty" json:"result,omitempty"`
-	Page      *Page         `form:"page,omitempty" json:"page,omitempty"`
-	PerPage   *PerPage      `form:"per_page,omitempty" json:"per_page,omitempty"`
+
+	// Author Username GitHub author
+	Author *string `form:"author,omitempty" json:"author,omitempty"`
+
+	// MinRound 2 = hanya PR yang perlu revisi
+	MinRound *int `form:"min_round,omitempty" json:"min_round,omitempty"`
+
+	// Q Kata kunci (judul
+	Q       *string  `form:"q,omitempty" json:"q,omitempty"`
+	Page    *Page    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
 
 // UpdatePullRequestJSONBody defines parameters for UpdatePullRequest.
@@ -775,6 +1022,22 @@ type UpdatePullRequestJSONBody struct {
 	Notes         *string `json:"notes,omitempty"`
 	ProjectId     *int64  `json:"project_id,omitempty"`
 	ReviewMinutes *int    `json:"review_minutes,omitempty"`
+}
+
+// SearchParams defines parameters for Search.
+type SearchParams struct {
+	Q     string `form:"q" json:"q"`
+	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetStatsSummaryParams defines parameters for GetStatsSummary.
+type GetStatsSummaryParams struct {
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+	To   *To   `form:"to,omitempty" json:"to,omitempty"`
+
+	// Period `sprint:<nomor>`, `sprint:current`, atau `month:YYYY-MM`. Mengabaikan from/to.
+	Period    *Period `form:"period,omitempty" json:"period,omitempty"`
+	ProjectId *int64  `form:"project_id,omitempty" json:"project_id,omitempty"`
 }
 
 // SyncGithubJSONBody defines parameters for SyncGithub.
@@ -785,6 +1048,22 @@ type SyncGithubJSONBody struct {
 	// Until Abaikan PR yang review pertamanya setelah tanggal ini
 	Until *openapi_types.Date `json:"until,omitempty"`
 }
+
+// GetTimelineParams defines parameters for GetTimeline.
+type GetTimelineParams struct {
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+	To   *To   `form:"to,omitempty" json:"to,omitempty"`
+
+	// Period `sprint:<nomor>`, `sprint:current`, atau `month:YYYY-MM`. Mengabaikan from/to.
+	Period    *Period `form:"period,omitempty" json:"period,omitempty"`
+	ProjectId *int64  `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// PersonId Orang yang terlibat / author PR
+	PersonId *int64 `form:"person_id,omitempty" json:"person_id,omitempty"`
+}
+
+// PurgeTrashParamsKind defines parameters for PurgeTrash.
+type PurgeTrashParamsKind string
 
 // CreateActivityJSONRequestBody defines body for CreateActivity for application/json ContentType.
 type CreateActivityJSONRequestBody = ActivityInput
@@ -899,6 +1178,9 @@ type ServerInterface interface {
 
 	// (POST /decisions/{id}/restore)
 	RestoreDecision(w http.ResponseWriter, r *http.Request, id Id)
+	// GetFollowUps Todo terbuka + PR yang masih menunggu perbaikan author (30 hari terakhir)
+	// (GET /follow-ups)
+	GetFollowUps(w http.ResponseWriter, r *http.Request)
 
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -944,6 +1226,9 @@ type ServerInterface interface {
 	// ParseQuick Kenali teks catat cepat tanpa menyimpan (untuk preview)
 	// (POST /quick/parse)
 	ParseQuick(w http.ResponseWriter, r *http.Request)
+	// Search Cari kegiatan, PR, dan keputusan teknis (semua kata harus cocok)
+	// (GET /search)
+	Search(w http.ResponseWriter, r *http.Request, params SearchParams)
 
 	// (GET /sprints)
 	ListSprints(w http.ResponseWriter, r *http.Request)
@@ -956,12 +1241,24 @@ type ServerInterface interface {
 
 	// (PATCH /sprints/{id})
 	UpdateSprint(w http.ResponseWriter, r *http.Request, id Id)
+	// GetStatsSummary Angka dashboard + ringkasan naratif untuk satu periode (default sprint berjalan)
+	// (GET /stats/summary)
+	GetStatsSummary(w http.ResponseWriter, r *http.Request, params GetStatsSummaryParams)
 	// SyncGithub Tarik review PR dari GitHub (pakai login `gh`)
 	// (POST /sync/github)
 	SyncGithub(w http.ResponseWriter, r *http.Request)
 
 	// (GET /sync/runs)
 	ListSyncRuns(w http.ResponseWriter, r *http.Request)
+	// GetTimeline Per hari — kegiatan, review PR, dan keputusan teknis (default 14 hari terakhir)
+	// (GET /timeline)
+	GetTimeline(w http.ResponseWriter, r *http.Request, params GetTimelineParams)
+	// ListTrash Kegiatan & keputusan yang dihapus (dihapus permanen otomatis setelah 30 hari)
+	// (GET /trash)
+	ListTrash(w http.ResponseWriter, r *http.Request)
+	// PurgeTrash Hapus permanen satu item dari sampah (tidak bisa dibatalkan)
+	// (DELETE /trash/{kind}/{id})
+	PurgeTrash(w http.ResponseWriter, r *http.Request, kind PurgeTrashParamsKind, id Id)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -1068,6 +1365,12 @@ func (_ Unimplemented) RestoreDecision(w http.ResponseWriter, r *http.Request, i
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetFollowUps Todo terbuka + PR yang masih menunggu perbaikan author (30 hari terakhir)
+// (GET /follow-ups)
+func (_ Unimplemented) GetFollowUps(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /healthz)
 func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1148,6 +1451,12 @@ func (_ Unimplemented) ParseQuick(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// Search Cari kegiatan, PR, dan keputusan teknis (semua kata harus cocok)
+// (GET /search)
+func (_ Unimplemented) Search(w http.ResponseWriter, r *http.Request, params SearchParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /sprints)
 func (_ Unimplemented) ListSprints(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1168,6 +1477,12 @@ func (_ Unimplemented) UpdateSprint(w http.ResponseWriter, r *http.Request, id I
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetStatsSummary Angka dashboard + ringkasan naratif untuk satu periode (default sprint berjalan)
+// (GET /stats/summary)
+func (_ Unimplemented) GetStatsSummary(w http.ResponseWriter, r *http.Request, params GetStatsSummaryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SyncGithub Tarik review PR dari GitHub (pakai login `gh`)
 // (POST /sync/github)
 func (_ Unimplemented) SyncGithub(w http.ResponseWriter, r *http.Request) {
@@ -1176,6 +1491,24 @@ func (_ Unimplemented) SyncGithub(w http.ResponseWriter, r *http.Request) {
 
 // (GET /sync/runs)
 func (_ Unimplemented) ListSyncRuns(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTimeline Per hari — kegiatan, review PR, dan keputusan teknis (default 14 hari terakhir)
+// (GET /timeline)
+func (_ Unimplemented) GetTimeline(w http.ResponseWriter, r *http.Request, params GetTimelineParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTrash Kegiatan & keputusan yang dihapus (dihapus permanen otomatis setelah 30 hari)
+// (GET /trash)
+func (_ Unimplemented) ListTrash(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PurgeTrash Hapus permanen satu item dari sampah (tidak bisa dibatalkan)
+// (DELETE /trash/{kind}/{id})
+func (_ Unimplemented) PurgeTrash(w http.ResponseWriter, r *http.Request, kind PurgeTrashParamsKind, id Id) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1271,6 +1604,32 @@ func (siw *ServerInterfaceWrapper) ListActivities(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "open"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "open", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "person_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person_id", r.URL.Query(), &params.PersonId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
 		}
 		return
 	}
@@ -1812,6 +2171,20 @@ func (siw *ServerInterfaceWrapper) RestoreDecision(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetFollowUps operation middleware
+func (siw *ServerInterfaceWrapper) GetFollowUps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFollowUps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
 
@@ -2121,6 +2494,45 @@ func (siw *ServerInterfaceWrapper) ListPullRequests(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// ------------- Optional query parameter "author" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "min_round" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "min_round", r.URL.Query(), &params.MinRound, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "min_round"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "min_round", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "page" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -2238,6 +2650,52 @@ func (siw *ServerInterfaceWrapper) ParseQuick(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// Search operation middleware
+func (siw *ServerInterfaceWrapper) Search(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Search(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSprints operation middleware
 func (siw *ServerInterfaceWrapper) ListSprints(w http.ResponseWriter, r *http.Request) {
 
@@ -2306,6 +2764,78 @@ func (siw *ServerInterfaceWrapper) UpdateSprint(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetStatsSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetStatsSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetStatsSummaryParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStatsSummary(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SyncGithub operation middleware
 func (siw *ServerInterfaceWrapper) SyncGithub(w http.ResponseWriter, r *http.Request) {
 
@@ -2325,6 +2855,140 @@ func (siw *ServerInterfaceWrapper) ListSyncRuns(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListSyncRuns(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTimeline operation middleware
+func (siw *ServerInterfaceWrapper) GetTimeline(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTimelineParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "person_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person_id", r.URL.Query(), &params.PersonId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTimeline(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTrash operation middleware
+func (siw *ServerInterfaceWrapper) ListTrash(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrash(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PurgeTrash operation middleware
+func (siw *ServerInterfaceWrapper) PurgeTrash(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind PurgeTrashParamsKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", chi.URLParam(r, "kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PurgeTrash(w, r, kind, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2560,6 +3224,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/sync/runs", wrapper.ListSyncRuns)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/stats/summary", wrapper.GetStatsSummary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/timeline", wrapper.GetTimeline)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/follow-ups", wrapper.GetFollowUps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/search", wrapper.Search)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/trash", wrapper.ListTrash)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/trash/{kind}/{id}", wrapper.PurgeTrash)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/backups", wrapper.ListBackups)
@@ -3270,6 +3952,44 @@ func (response RestoreDecisiondefaultApplicationProblemPlusJSONResponse) VisitRe
 	return err
 }
 
+type GetFollowUpsRequestObject struct {
+}
+
+type GetFollowUpsResponseObject interface {
+	VisitGetFollowUpsResponse(w http.ResponseWriter) error
+}
+
+type GetFollowUps200JSONResponse FollowUps
+
+func (response GetFollowUps200JSONResponse) VisitGetFollowUpsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFollowUpsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetFollowUpsdefaultApplicationProblemPlusJSONResponse) VisitGetFollowUpsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHealthRequestObject struct {
 }
 
@@ -3787,6 +4507,45 @@ func (response ParseQuickdefaultApplicationProblemPlusJSONResponse) VisitParseQu
 	return err
 }
 
+type SearchRequestObject struct {
+	Params SearchParams
+}
+
+type SearchResponseObject interface {
+	VisitSearchResponse(w http.ResponseWriter) error
+}
+
+type Search200JSONResponse []SearchResult
+
+func (response Search200JSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SearchdefaultApplicationProblemPlusJSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSprintsRequestObject struct {
 }
 
@@ -3925,6 +4684,45 @@ func (response UpdateSprintdefaultApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
+type GetStatsSummaryRequestObject struct {
+	Params GetStatsSummaryParams
+}
+
+type GetStatsSummaryResponseObject interface {
+	VisitGetStatsSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetStatsSummary200JSONResponse StatsSummary
+
+func (response GetStatsSummary200JSONResponse) VisitGetStatsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStatsSummarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetStatsSummarydefaultApplicationProblemPlusJSONResponse) VisitGetStatsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SyncGithubRequestObject struct {
 	Body *SyncGithubJSONRequestBody
 }
@@ -3981,6 +4779,117 @@ func (response ListSyncRuns200JSONResponse) VisitListSyncRunsResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimelineRequestObject struct {
+	Params GetTimelineParams
+}
+
+type GetTimelineResponseObject interface {
+	VisitGetTimelineResponse(w http.ResponseWriter) error
+}
+
+type GetTimeline200JSONResponse Timeline
+
+func (response GetTimeline200JSONResponse) VisitGetTimelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimelinedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetTimelinedefaultApplicationProblemPlusJSONResponse) VisitGetTimelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrashRequestObject struct {
+}
+
+type ListTrashResponseObject interface {
+	VisitListTrashResponse(w http.ResponseWriter) error
+}
+
+type ListTrash200JSONResponse []TrashItem
+
+func (response ListTrash200JSONResponse) VisitListTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrashdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListTrashdefaultApplicationProblemPlusJSONResponse) VisitListTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeTrashRequestObject struct {
+	Kind PurgeTrashParamsKind `json:"kind"`
+	Id   Id                   `json:"id"`
+}
+
+type PurgeTrashResponseObject interface {
+	VisitPurgeTrashResponse(w http.ResponseWriter) error
+}
+
+type PurgeTrash204Response struct {
+}
+
+func (response PurgeTrash204Response) VisitPurgeTrashResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PurgeTrashdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PurgeTrashdefaultApplicationProblemPlusJSONResponse) VisitPurgeTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4044,6 +4953,9 @@ type StrictServerInterface interface {
 
 	// (POST /decisions/{id}/restore)
 	RestoreDecision(ctx context.Context, request RestoreDecisionRequestObject) (RestoreDecisionResponseObject, error)
+	// GetFollowUps Todo terbuka + PR yang masih menunggu perbaikan author (30 hari terakhir)
+	// (GET /follow-ups)
+	GetFollowUps(ctx context.Context, request GetFollowUpsRequestObject) (GetFollowUpsResponseObject, error)
 
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -4089,6 +5001,9 @@ type StrictServerInterface interface {
 	// ParseQuick Kenali teks catat cepat tanpa menyimpan (untuk preview)
 	// (POST /quick/parse)
 	ParseQuick(ctx context.Context, request ParseQuickRequestObject) (ParseQuickResponseObject, error)
+	// Search Cari kegiatan, PR, dan keputusan teknis (semua kata harus cocok)
+	// (GET /search)
+	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
 
 	// (GET /sprints)
 	ListSprints(ctx context.Context, request ListSprintsRequestObject) (ListSprintsResponseObject, error)
@@ -4101,12 +5016,24 @@ type StrictServerInterface interface {
 
 	// (PATCH /sprints/{id})
 	UpdateSprint(ctx context.Context, request UpdateSprintRequestObject) (UpdateSprintResponseObject, error)
+	// GetStatsSummary Angka dashboard + ringkasan naratif untuk satu periode (default sprint berjalan)
+	// (GET /stats/summary)
+	GetStatsSummary(ctx context.Context, request GetStatsSummaryRequestObject) (GetStatsSummaryResponseObject, error)
 	// SyncGithub Tarik review PR dari GitHub (pakai login `gh`)
 	// (POST /sync/github)
 	SyncGithub(ctx context.Context, request SyncGithubRequestObject) (SyncGithubResponseObject, error)
 
 	// (GET /sync/runs)
 	ListSyncRuns(ctx context.Context, request ListSyncRunsRequestObject) (ListSyncRunsResponseObject, error)
+	// GetTimeline Per hari — kegiatan, review PR, dan keputusan teknis (default 14 hari terakhir)
+	// (GET /timeline)
+	GetTimeline(ctx context.Context, request GetTimelineRequestObject) (GetTimelineResponseObject, error)
+	// ListTrash Kegiatan & keputusan yang dihapus (dihapus permanen otomatis setelah 30 hari)
+	// (GET /trash)
+	ListTrash(ctx context.Context, request ListTrashRequestObject) (ListTrashResponseObject, error)
+	// PurgeTrash Hapus permanen satu item dari sampah (tidak bisa dibatalkan)
+	// (DELETE /trash/{kind}/{id})
+	PurgeTrash(ctx context.Context, request PurgeTrashRequestObject) (PurgeTrashResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -4684,6 +5611,30 @@ func (sh *strictHandler) RestoreDecision(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// GetFollowUps operation middleware
+func (sh *strictHandler) GetFollowUps(w http.ResponseWriter, r *http.Request) {
+	var request GetFollowUpsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetFollowUps(ctx, request.(GetFollowUpsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFollowUps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFollowUpsResponseObject); ok {
+		if err := validResponse.VisitGetFollowUpsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealth operation middleware
 func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthRequestObject
@@ -5119,6 +6070,32 @@ func (sh *strictHandler) ParseQuick(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// Search operation middleware
+func (sh *strictHandler) Search(w http.ResponseWriter, r *http.Request, params SearchParams) {
+	var request SearchRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Search(ctx, request.(SearchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Search")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchResponseObject); ok {
+		if err := validResponse.VisitSearchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListSprints operation middleware
 func (sh *strictHandler) ListSprints(w http.ResponseWriter, r *http.Request) {
 	var request ListSprintsRequestObject
@@ -5231,6 +6208,32 @@ func (sh *strictHandler) UpdateSprint(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
+// GetStatsSummary operation middleware
+func (sh *strictHandler) GetStatsSummary(w http.ResponseWriter, r *http.Request, params GetStatsSummaryParams) {
+	var request GetStatsSummaryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetStatsSummary(ctx, request.(GetStatsSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStatsSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStatsSummaryResponseObject); ok {
+		if err := validResponse.VisitGetStatsSummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SyncGithub operation middleware
 func (sh *strictHandler) SyncGithub(w http.ResponseWriter, r *http.Request) {
 	var request SyncGithubRequestObject
@@ -5289,82 +6292,182 @@ func (sh *strictHandler) ListSyncRuns(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetTimeline operation middleware
+func (sh *strictHandler) GetTimeline(w http.ResponseWriter, r *http.Request, params GetTimelineParams) {
+	var request GetTimelineRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetTimeline(ctx, request.(GetTimelineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTimeline")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTimelineResponseObject); ok {
+		if err := validResponse.VisitGetTimelineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTrash operation middleware
+func (sh *strictHandler) ListTrash(w http.ResponseWriter, r *http.Request) {
+	var request ListTrashRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListTrash(ctx, request.(ListTrashRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTrash")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTrashResponseObject); ok {
+		if err := validResponse.VisitListTrashResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PurgeTrash operation middleware
+func (sh *strictHandler) PurgeTrash(w http.ResponseWriter, r *http.Request, kind PurgeTrashParamsKind, id Id) {
+	var request PurgeTrashRequestObject
+
+	request.Kind = kind
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PurgeTrash(ctx, request.(PurgeTrashRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PurgeTrash")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PurgeTrashResponseObject); ok {
+		if err := validResponse.VisitPurgeTrashResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"cYf/HwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

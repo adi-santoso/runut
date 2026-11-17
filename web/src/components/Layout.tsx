@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
-  CheckSquare, Clock, FileText, GitPullRequest, Lightbulb, LayoutDashboard, Monitor, Moon, Plus, Settings, Sun,
+  CheckSquare, Clock, FileText, GitPullRequest, Lightbulb, LayoutDashboard, Monitor, Moon, Plus, Search, Settings, Sun, Trash2,
 } from 'lucide-react'
 import { api, unwrap } from '@/api/client'
+import { useFollowUps } from '@/api/hooks'
 import { useCapture } from './capture'
 import { SyncStatus } from './SyncStatus'
 import { setTheme, type ThemeChoice } from '@/lib'
@@ -12,14 +13,24 @@ import { setTheme, type ThemeChoice } from '@/lib'
 const nav = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/timeline', label: 'Timeline', icon: Clock },
-  { to: '/pr', label: 'Review PR', icon: GitPullRequest },
+  { to: '/pr', label: 'Review PR', icon: GitPullRequest, badge: 'pr' },
   { to: '/keputusan', label: 'Keputusan Teknis', icon: Lightbulb },
-  { to: '/todo', label: 'Todo', icon: CheckSquare },
+  { to: '/todo', label: 'Todo', icon: CheckSquare, badge: 'todo' },
   { to: '/laporan', label: 'Laporan', icon: FileText },
-]
+] as const
+
+const navCls = ({ isActive }: { isActive: boolean }) =>
+  `flex items-center gap-2.5 rounded-lg px-2.5 py-2 ${
+    isActive ? 'bg-accent/10 font-medium text-accent' : 'text-muted hover:bg-sunken hover:text-ink'
+  }`
 
 export function Layout() {
   const { openQuick } = useCapture()
+  const follow = useFollowUps()
+  const badges: Record<string, number> = {
+    pr: follow.data?.waiting_prs.length ?? 0,
+    todo: follow.data?.open_todos.length ?? 0,
+  }
   const health = useQuery({
     queryKey: ['health'],
     queryFn: () => unwrap(api.GET('/healthz')),
@@ -36,37 +47,39 @@ export function Layout() {
           </div>
         </div>
         <button
-          onClick={openQuick}
-          className="mb-4 flex items-center justify-between rounded-xl bg-accent px-3 py-2.5 text-sm font-medium text-accent-ink hover:opacity-90"
+          onClick={() => openQuick('catat')}
+          className="mb-2 flex items-center justify-between rounded-xl bg-accent px-3 py-2.5 text-sm font-medium text-accent-ink hover:opacity-90"
         >
           <span className="flex items-center gap-2"><Plus className="h-4 w-4" /> Catat</span>
           <kbd className="rounded bg-white/20 px-1.5 text-[11px]">⌘K</kbd>
         </button>
+        <button
+          onClick={() => openQuick('cari')}
+          className="mb-4 flex items-center justify-between rounded-xl border border-line bg-surface px-3 py-2 text-sm text-muted hover:text-ink"
+        >
+          <span className="flex items-center gap-2"><Search className="h-4 w-4" /> Cari…</span>
+          <kbd className="text-[11px] text-faint">⌘/</kbd>
+        </button>
         <nav className="space-y-0.5 text-sm">
-          {nav.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                `flex items-center gap-2.5 rounded-lg px-2.5 py-2 ${
-                  isActive ? 'bg-accent/10 font-medium text-accent' : 'text-muted hover:bg-sunken hover:text-ink'
-                }`
-              }
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </NavLink>
-          ))}
+          {nav.map((n) => {
+            const Icon = n.icon
+            const count = 'badge' in n ? badges[n.badge] : 0
+            return (
+              <NavLink key={n.to} to={n.to} end={n.to === '/'} className={navCls}>
+                <Icon className="h-4 w-4" />
+                <span className="flex-1">{n.label}</span>
+                {count > 0 && <span className="rounded-full bg-sunken px-1.5 text-[11px] text-muted">{count}</span>}
+              </NavLink>
+            )
+          })}
           <div className="px-2.5 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-faint">Pengaturan</div>
-          <NavLink
-            to="/pengaturan"
-            className={({ isActive }) =>
-              `flex items-center gap-2.5 rounded-lg px-2.5 py-2 ${isActive ? 'bg-accent/10 font-medium text-accent' : 'text-muted hover:bg-sunken hover:text-ink'}`
-            }
-          >
+          <NavLink to="/pengaturan" className={navCls}>
             <Settings className="h-4 w-4" />
-            Sprint, project &amp; kategori
+            Sprint, project &amp; orang
+          </NavLink>
+          <NavLink to="/sampah" className={navCls}>
+            <Trash2 className="h-4 w-4" />
+            Sampah
           </NavLink>
         </nav>
         <div className="mt-auto space-y-3">
@@ -82,10 +95,19 @@ export function Layout() {
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <nav className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-line px-4 pb-2 text-sm lg:hidden" aria-label="Menu">
+          {[...nav, { to: '/pengaturan', label: 'Pengaturan' }, { to: '/sampah', label: 'Sampah' }].map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.to === '/'}
+              className={({ isActive }) => `shrink-0 rounded-lg px-2.5 py-1.5 ${isActive ? 'bg-accent/10 font-medium text-accent' : 'text-muted'}`}>
+              {n.label}
+            </NavLink>
+          ))}
+          <button onClick={() => openQuick('cari')} className="ml-auto shrink-0 rounded-lg px-2.5 py-1.5 text-muted" aria-label="Cari"><Search className="h-4 w-4" /></button>
+        </nav>
         <Outlet />
       </main>
       <button
-        onClick={openQuick}
+        onClick={() => openQuick('catat')}
         className="fixed bottom-5 right-5 grid h-12 w-12 place-items-center rounded-full bg-accent text-accent-ink shadow-lg lg:hidden"
         aria-label="Catat"
       >

@@ -27,3 +27,31 @@ export function setTheme(t: ThemeChoice) {
     /* penyimpanan tidak tersedia */
   }
 }
+
+/** Tambah/kurangi hari pada tanggal YYYY-MM-DD. */
+export function addDays(d: string, n: number) {
+  const t = new Date(d + 'T00:00:00')
+  t.setDate(t.getDate() + n)
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+}
+
+const fmtLong = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+export const formatLong = (d: string) => fmtLong.format(new Date(d + 'T00:00:00'))
+
+const fmtMonth = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' })
+/** "2026-11" → "November 2026" */
+export const formatMonth = (ym: string) => fmtMonth.format(new Date(ym + '-01T00:00:00'))
+
+export function shiftMonth(ym: string, n: number) {
+  const [y, m] = ym.split('-').map(Number)
+  const t = new Date(y, m - 1 + n, 1)
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`
+}
+
+export const formatNumber = (n: number) => n.toLocaleString('id-ID')
+
+/** "**tebal**" → bagian teks dengan penanda tebal (untuk ringkasan naratif). */
+export function boldParts(s: string) {
+  return s.split('**').map((text, i) => ({ text, bold: i % 2 === 1 }))
+}
+export const stripBold = (s: string) => s.replaceAll('**', '')

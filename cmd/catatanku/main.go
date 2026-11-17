@@ -264,7 +264,15 @@ func install(cfg config.Config) error {
 	}
 	domain := fmt.Sprintf("gui/%d", os.Getuid())
 	_ = exec.Command("launchctl", "bootout", domain+"/"+label).Run() // abaikan bila belum terpasang
-	if out, err := exec.Command("launchctl", "bootstrap", domain, plistPath()).CombinedOutput(); err != nil {
+	// bootout berjalan asinkron; bootstrap gagal (error 5) bila layanan lama belum benar-benar berhenti.
+	var out []byte
+	for i := 0; i < 20; i++ {
+		if out, err = exec.Command("launchctl", "bootstrap", domain, plistPath()).CombinedOutput(); err == nil {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	if err != nil {
 		return fmt.Errorf("launchctl bootstrap: %v: %s", err, out)
 	}
 	fmt.Printf("Terpasang: %s\nBinary: %s\nLog: %s\n", plistPath(), exe, logPath)

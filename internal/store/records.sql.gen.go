@@ -12,6 +12,46 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countPullRequests = `-- name: CountPullRequests :one
+SELECT count(*)::int
+FROM pull_requests pr
+LEFT JOIN projects p ON p.id = pr.project_id
+WHERE ($1::date IS NULL OR pr.review_date >= $1)
+  AND ($2::date IS NULL OR pr.review_date <= $2)
+  AND ($3::bigint IS NULL OR pr.project_id = $3)
+  AND ($4::review_result IS NULL OR pr.result = $4)
+  AND ($5::text IS NULL OR lower(pr.author_login) = lower($5))
+  AND ($6::int IS NULL OR pr.review_round >= $6)
+  AND ($7::text[] IS NULL OR
+       (pr.title || ' ' || pr.repo || ' #' || pr.number || ' ' || coalesce(pr.author_login, '') || ' ' ||
+        coalesce(pr.notes, '') || ' ' || coalesce(p.name, '')) ILIKE ALL ($7::text[]))
+`
+
+type CountPullRequestsParams struct {
+	FromDate  *time.Time
+	ToDate    *time.Time
+	ProjectID *int64
+	Result    *ReviewResult
+	Author    *string
+	MinRound  *int32
+	Patterns  []string
+}
+
+func (q *Queries) CountPullRequests(ctx context.Context, arg CountPullRequestsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countPullRequests,
+		arg.FromDate,
+		arg.ToDate,
+		arg.ProjectID,
+		arg.Result,
+		arg.Author,
+		arg.MinRound,
+		arg.Patterns,
+	)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countRecords = `-- name: CountRecords :one
 SELECT
     (SELECT count(*) FROM activities WHERE deleted_at IS NULL)::int AS activities,
@@ -193,8 +233,12 @@ WHERE a.deleted_at IS NULL
   AND ($3::bigint IS NULL OR a.project_id = $3)
   AND ($4::bigint IS NULL OR a.category_id = $4)
   AND ($5::bool IS NULL OR (a.status <> 'done') = $5)
+  AND ($6::bigint IS NULL OR EXISTS (
+        SELECT 1 FROM activity_people ap WHERE ap.activity_id = a.id AND ap.person_id = $6))
+  AND ($7::text[] IS NULL OR
+       (a.title || ' ' || coalesce(a.notes, '') || ' ' || coalesce(p.name, '')) ILIKE ALL ($7::text[]))
 ORDER BY a.date DESC, a.start_time NULLS LAST, a.id
-LIMIT $7 OFFSET $6
+LIMIT $9 OFFSET $8
 `
 
 type ListActivitiesParams struct {
@@ -203,6 +247,8 @@ type ListActivitiesParams struct {
 	ProjectID  *int64
 	CategoryID *int64
 	OpenOnly   *bool
+	PersonID   *int64
+	Patterns   []string
 	Off        int32
 	Lim        int32
 }
@@ -237,6 +283,8 @@ func (q *Queries) ListActivities(ctx context.Context, arg ListActivitiesParams) 
 		arg.ProjectID,
 		arg.CategoryID,
 		arg.OpenOnly,
+		arg.PersonID,
+		arg.Patterns,
 		arg.Off,
 		arg.Lim,
 	)
@@ -323,8 +371,13 @@ WHERE ($1::date IS NULL OR pr.review_date >= $1)
   AND ($2::date IS NULL OR pr.review_date <= $2)
   AND ($3::bigint IS NULL OR pr.project_id = $3)
   AND ($4::review_result IS NULL OR pr.result = $4)
+  AND ($5::text IS NULL OR lower(pr.author_login) = lower($5))
+  AND ($6::int IS NULL OR pr.review_round >= $6)
+  AND ($7::text[] IS NULL OR
+       (pr.title || ' ' || pr.repo || ' #' || pr.number || ' ' || coalesce(pr.author_login, '') || ' ' ||
+        coalesce(pr.notes, '') || ' ' || coalesce(p.name, '')) ILIKE ALL ($7::text[]))
 ORDER BY pr.review_date DESC, pr.id DESC
-LIMIT $6 OFFSET $5
+LIMIT $9 OFFSET $8
 `
 
 type ListPullRequestsParams struct {
@@ -332,6 +385,9 @@ type ListPullRequestsParams struct {
 	ToDate    *time.Time
 	ProjectID *int64
 	Result    *ReviewResult
+	Author    *string
+	MinRound  *int32
+	Patterns  []string
 	Off       int32
 	Lim       int32
 }
@@ -372,6 +428,9 @@ func (q *Queries) ListPullRequests(ctx context.Context, arg ListPullRequestsPara
 		arg.ToDate,
 		arg.ProjectID,
 		arg.Result,
+		arg.Author,
+		arg.MinRound,
+		arg.Patterns,
 		arg.Off,
 		arg.Lim,
 	)

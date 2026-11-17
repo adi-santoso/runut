@@ -447,6 +447,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stats/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Angka dashboard + ringkasan naratif untuk satu periode (default sprint berjalan) */
+        get: operations["getStatsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Per hari — kegiatan, review PR, dan keputusan teknis (default 14 hari terakhir) */
+        get: operations["getTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Todo terbuka + PR yang masih menunggu perbaikan author (30 hari terakhir) */
+        get: operations["getFollowUps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cari kegiatan, PR, dan keputusan teknis (semua kata harus cocok) */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kegiatan & keputusan yang dihapus (dihapus permanen otomatis setelah 30 hari) */
+        get: operations["listTrash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trash/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Hapus permanen satu item dari sampah (tidak bisa dibatalkan) */
+        delete: operations["purgeTrash"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/backups": {
         parameters: {
             query?: never;
@@ -684,6 +786,7 @@ export interface components {
             items: components["schemas"]["PullRequest"][];
             page: number;
             per_page: number;
+            total: number;
         };
         PersonRef: {
             /** Format: int64 */
@@ -831,6 +934,136 @@ export interface components {
             size_bytes: number;
             /** Format: date-time */
             created_at: string;
+        };
+        PeriodInfo: {
+            /** @enum {string} */
+            kind: "sprint" | "month" | "custom";
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @example Sprint 14 */
+            label: string;
+            sprint?: components["schemas"]["Sprint"];
+            /** @description Periode mencakup hari ini */
+            running: boolean;
+            /** @description Hari kerja (Sen–Jum) dalam periode */
+            workdays: number;
+        };
+        PrStats: {
+            total: number;
+            /** @description Approve di ronde pertama (hanya untuk laporan pribadi) */
+            approved_direct: number;
+            /** @description Pernah request changes */
+            needed_revision: number;
+            /** @description Hasil terakhir request changes dan PR masih open */
+            waiting_author: number;
+            commented_only: number;
+            projects: number;
+            comments: number;
+            commits: number;
+            changed_files: number;
+            additions: number;
+            deletions: number;
+        };
+        DailyStat: {
+            /** Format: date */
+            date: string;
+            pull_requests: number;
+            activities: number;
+            decisions: number;
+        };
+        ProjectStat: {
+            /** Format: int64 */
+            project_id?: number | null;
+            name: string;
+            color?: string | null;
+            pull_requests: number;
+            activities: number;
+            decisions: number;
+        };
+        CategoryStat: {
+            /** Format: int64 */
+            category_id: number;
+            name: string;
+            color?: string | null;
+            activities: number;
+            minutes: number;
+        };
+        AuthorStat: {
+            login: string;
+            name?: string | null;
+            pull_requests: number;
+            needed_revision: number;
+        };
+        PreviousStats: {
+            period: components["schemas"]["PeriodInfo"];
+            pull_requests: number;
+        };
+        StatsSummary: {
+            period: components["schemas"]["PeriodInfo"];
+            previous?: components["schemas"]["PreviousStats"];
+            pull_requests: components["schemas"]["PrStats"];
+            activities: {
+                total: number;
+                done: number;
+                open: number;
+                minutes: number;
+            };
+            decisions: {
+                total: number;
+            };
+            daily: components["schemas"]["DailyStat"][];
+            by_project: components["schemas"]["ProjectStat"][];
+            by_category: components["schemas"]["CategoryStat"][];
+            by_author: components["schemas"]["AuthorStat"][];
+            /** @description Ringkasan dari template; bagian penting ditandai **tebal** (markdown) */
+            narrative: {
+                personal: string;
+                management: string;
+            };
+        };
+        TimelineDay: {
+            /** Format: date */
+            date: string;
+            activities: components["schemas"]["Activity"][];
+            pull_requests: components["schemas"]["PullRequest"][];
+            decisions: components["schemas"]["Decision"][];
+        };
+        Timeline: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: components["schemas"]["TimelineDay"][];
+        };
+        FollowUps: {
+            open_todos: components["schemas"]["Activity"][];
+            waiting_prs: components["schemas"]["PullRequest"][];
+        };
+        SearchResult: {
+            /** @enum {string} */
+            kind: "activity" | "pull_request" | "decision";
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            date: string;
+            title: string;
+            subtitle: string;
+            url?: string | null;
+        };
+        TrashItem: {
+            /** @enum {string} */
+            kind: "activity" | "decision";
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            date: string;
+            title: string;
+            /** Format: date-time */
+            deleted_at: string;
+            /** Format: date-time */
+            purge_at: string;
         };
     };
     responses: {
@@ -1277,6 +1510,9 @@ export interface operations {
                 category_id?: number;
                 /** @description true = hanya yang belum Done (todo) */
                 open?: boolean;
+                person_id?: number;
+                /** @description Kata kunci (judul */
+                q?: string;
                 page?: components["parameters"]["Page"];
                 per_page?: components["parameters"]["PerPage"];
             };
@@ -1685,6 +1921,12 @@ export interface operations {
                 period?: components["parameters"]["Period"];
                 project_id?: number;
                 result?: components["schemas"]["ReviewResult"];
+                /** @description Username GitHub author */
+                author?: string;
+                /** @description 2 = hanya PR yang perlu revisi */
+                min_round?: number;
+                /** @description Kata kunci (judul */
+                q?: string;
                 page?: components["parameters"]["Page"];
                 per_page?: components["parameters"]["PerPage"];
             };
@@ -1815,6 +2057,150 @@ export interface operations {
                     "application/json": components["schemas"]["SyncRun"][];
                 };
             };
+        };
+    };
+    getStatsSummary: {
+        parameters: {
+            query?: {
+                from?: components["parameters"]["From"];
+                to?: components["parameters"]["To"];
+                /** @description `sprint:<nomor>`, `sprint:current`, atau `month:YYYY-MM`. Mengabaikan from/to. */
+                period?: components["parameters"]["Period"];
+                project_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsSummary"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTimeline: {
+        parameters: {
+            query?: {
+                from?: components["parameters"]["From"];
+                to?: components["parameters"]["To"];
+                /** @description `sprint:<nomor>`, `sprint:current`, atau `month:YYYY-MM`. Mengabaikan from/to. */
+                period?: components["parameters"]["Period"];
+                project_id?: number;
+                /** @description Orang yang terlibat / author PR */
+                person_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hari terbaru dulu; hanya hari yang ada catatannya */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUps"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Terbaru dulu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashItem"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    purgeTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "activity" | "decision";
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dihapus permanen */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
         };
     };
     listBackups: {

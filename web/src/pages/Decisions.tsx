@@ -5,7 +5,7 @@ import { api, unwrap } from '@/api/client'
 import { useDeleteDecision } from '@/api/hooks'
 import { useCapture } from '@/components/capture'
 import { decisionStatusLabel } from '@/components/DecisionForm'
-import { Button, inputCls } from '@/components/ui'
+import { Button, inputBase } from '@/components/ui'
 import { formatDate } from '@/lib'
 
 export function Decisions() {
@@ -26,7 +26,7 @@ export function Decisions() {
           <p className="text-sm text-muted">Untuk menjawab “kenapa dulu diputuskan begitu?”</p>
         </div>
         <div className="flex gap-2">
-          <input className={`${inputCls} w-56`} placeholder="Cari…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className={`${inputBase} w-56`} placeholder="Cari…" value={q} onChange={(e) => setQ(e.target.value)} />
           <Button variant="primary" onClick={() => openDecision()}>
             <Plus className="h-4 w-4" /> Catat keputusan
           </Button>

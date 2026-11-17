@@ -1,17 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { Activity, ActivityInput, Decision } from '@/api/client'
+import { api, unwrap, type Activity, type ActivityInput, type Decision, type SearchResult } from '@/api/client'
 import { ActivityForm } from './ActivityForm'
 import { DecisionForm } from './DecisionForm'
-import { QuickCapture } from './QuickCapture'
+import { PrDetail } from './PrDetail'
+import { QuickCapture, type PaletteMode } from './QuickCapture'
 
 type State =
   | { kind: 'none' }
-  | { kind: 'quick' }
+  | { kind: 'quick'; mode: PaletteMode }
   | { kind: 'activity'; initial?: Partial<ActivityInput>; editing?: Activity }
   | { kind: 'decision'; editing?: Decision }
 
 type Ctx = {
-  openQuick: () => void
+  openQuick: (mode?: PaletteMode) => void
+  openPr: (id: number) => void
   openActivity: (opts?: { initial?: Partial<ActivityInput>; editing?: Activity }) => void
   openDecision: (editing?: Decision) => void
 }
@@ -21,17 +23,35 @@ const CaptureContext = createContext<Ctx | null>(null)
 /** Satu tempat untuk semua dialog pencatatan, bisa dibuka dari halaman mana pun (⌘K untuk catat cepat). */
 export function CaptureProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ kind: 'none' })
+  const [prId, setPrId] = useState<number | null>(null)
   const close = useCallback(() => setState({ kind: 'none' }), [])
+  const openResult = async (r: SearchResult) => {
+    if (r.kind === 'pull_request') {
+      close()
+      setPrId(r.id)
+    } else if (r.kind === 'activity') {
+      const a = await unwrap(api.GET('/activities/{id}', { params: { path: { id: r.id } } }))
+      setState({ kind: 'activity', editing: a })
+    } else {
+      const d = await unwrap(api.GET('/decisions/{id}', { params: { path: { id: r.id } } }))
+      setState({ kind: 'decision', editing: d })
+    }
+  }
   const ctx: Ctx = {
-    openQuick: () => setState({ kind: 'quick' }),
+    openQuick: (mode = 'catat') => setState({ kind: 'quick', mode }),
+    openPr: (id) => setPrId(id),
     openActivity: (opts) => setState({ kind: 'activity', ...opts }),
     openDecision: (editing) => setState({ kind: 'decision', editing }),
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (!(e.metaKey || e.ctrlKey)) return
+      if (e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        setState({ kind: 'quick' })
+        setState({ kind: 'quick', mode: 'catat' })
+      } else if (e.key === '/') {
+        e.preventDefault()
+        setState({ kind: 'quick', mode: 'cari' })
       }
     }
     window.addEventListener('keydown', onKey)
@@ -42,6 +62,9 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       {children}
       <QuickCapture
         open={state.kind === 'quick'}
+        mode={state.kind === 'quick' ? state.mode : 'catat'}
+        onMode={(mode) => setState({ kind: 'quick', mode })}
+        onOpenResult={openResult}
         onClose={close}
         onFullForm={(initial) => setState({ kind: 'activity', initial })}
       />
@@ -51,6 +74,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
         initial={state.kind === 'activity' ? state.initial : undefined}
         editing={state.kind === 'activity' ? state.editing : undefined}
       />
+      <PrDetail id={prId} onClose={() => setPrId(null)} />
       <DecisionForm open={state.kind === 'decision'} onClose={close} editing={state.kind === 'decision' ? state.editing : undefined} />
     </CaptureContext.Provider>
   )
