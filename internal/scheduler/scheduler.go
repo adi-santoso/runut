@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"catatanku/internal/backup"
+	"catatanku/internal/prqueue"
 	"catatanku/internal/prsync"
 	"catatanku/internal/reminder"
 	"catatanku/internal/sprint"
@@ -27,6 +28,10 @@ type Scheduler struct {
 	SyncFrom  string
 	SyncTo    string
 	lastSync  time.Time
+	// Antrean review PR: di jam sync yang sama, bila snapshot lebih tua dari QueueEvery.
+	Queue      *prqueue.Service
+	QueueEvery time.Duration
+	lastQueue  time.Time
 	// Pengingat sore: notifikasi bila hari kerja itu belum ada catatan selain review PR.
 	AppURL       string
 	lastReminder string // tanggal (YYYY-MM-DD) pengingat terakhir dikirim
@@ -76,6 +81,15 @@ func (s *Scheduler) tick(ctx context.Context) {
 			slog.Error("sync GitHub terjadwal gagal", "err", err)
 		} else {
 			slog.Info("sync GitHub terjadwal", "ditemukan", deref(run.Found), "baru", deref(run.Added), "diperbarui", deref(run.Updated))
+		}
+	}
+
+	if s.Queue != nil && workday && hm >= s.SyncFrom && hm <= s.SyncTo {
+		if st := s.Queue.Status(ctx); time.Since(s.lastQueue) >= s.QueueEvery && (st.RefreshedAt == nil || time.Since(*st.RefreshedAt) >= s.QueueEvery) {
+			s.lastQueue = time.Now()
+			if err := s.Queue.Refresh(ctx); err != nil {
+				slog.Error("refresh antrean PR gagal", "err", err)
+			}
 		}
 	}
 

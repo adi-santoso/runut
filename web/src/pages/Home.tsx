@@ -6,6 +6,7 @@ import { api, unwrap, type StatsSummary } from '@/api/client'
 import { useFollowUps, useSync } from '@/api/hooks'
 import { Dot } from '@/components/badges'
 import { useCapture } from '@/components/capture'
+import { PrQueuePanel } from '@/components/PrQueue'
 import { DayBlock } from '@/components/TimelineDays'
 import { Button } from '@/components/ui'
 import { boldParts, formatDay, formatMinutes, formatNumber, stripBold, todayISO } from '@/lib'
@@ -63,6 +64,8 @@ export function Home() {
           </Button>
         </div>
       </header>
+
+      <PrQueuePanel />
 
       {stats.isError && <p className="card p-5 text-sm text-bad">{(stats.error as Error).message}</p>}
       {s && <Narrative s={s} />}
@@ -332,25 +335,13 @@ function LatestDecisions({ query }: { query: Record<string, unknown> }) {
 
 function FollowUps() {
   const f = useFollowUps()
-  const { openPr, openActivity } = useCapture()
+  const { openActivity } = useCapture()
   const today = todayISO()
   const todos = f.data?.open_todos ?? []
-  const prs = f.data?.waiting_prs ?? []
   return (
     <div className="card p-5">
-      <h2 className="text-base font-semibold">Perlu tindak lanjut</h2>
+      <h2 className="text-base font-semibold">Todo terbuka</h2>
       <ul className="mt-3 space-y-2.5 text-sm">
-        {prs.map((p) => (
-          <li key={p.id}>
-            <button onClick={() => openPr(p.id)} className="flex w-full items-start gap-3 text-left hover:text-accent">
-              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warn" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{p.project_name ?? p.repo} #{p.number} · {p.title}</span>
-                <span className="block text-xs text-faint">Request changes · {formatDay(p.review_date)} · menunggu {p.author_login ?? 'author'}</span>
-              </span>
-            </button>
-          </li>
-        ))}
         {todos.slice(0, 5).map((a) => {
           const late = a.deadline && a.deadline < today
           return (
@@ -368,8 +359,8 @@ function FollowUps() {
           )
         })}
         {todos.length > 5 && <li className="pl-5 text-xs"><Link to="/todo" className="text-accent">+ {todos.length - 5} todo lainnya →</Link></li>}
-        {f.data && prs.length === 0 && todos.length === 0 && (
-          <li className="flex items-start gap-3 text-muted"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ok" />Semua beres — tidak ada todo atau PR yang menunggu.</li>
+        {f.data && todos.length === 0 && (
+          <li className="flex items-start gap-3 text-muted"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ok" />Semua beres — tidak ada todo terbuka.</li>
         )}
       </ul>
     </div>

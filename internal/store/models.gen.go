@@ -411,6 +411,25 @@ type PrCommit struct {
 	Url             *string
 }
 
+type PrQueue struct {
+	Repo           string
+	Number         int32
+	Url            string
+	Title          string
+	AuthorLogin    *string
+	ProjectID      *int64
+	Kind           string
+	Rereview       bool
+	Since          time.Time
+	Additions      int32
+	Deletions      int32
+	ChangedFiles   int32
+	NewCommits     int32
+	MyLastState    *string
+	MyLastReviewAt *time.Time
+	PrUpdatedAt    time.Time
+}
+
 type PrReview struct {
 	ID             int64
 	PrID           int64

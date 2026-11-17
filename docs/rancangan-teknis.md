@@ -111,6 +111,7 @@ Konvensi: `id bigint identity`, `created_at`/`updated_at timestamptz`, `deleted_
 | `pr_reviews` | pr_id, github_review_id (unik), state, submitted_at, comment_count | riwayat tiap review saya |
 | `pr_commits` | pr_id, sha, message_headline, author_login, committed_at, url | daftar commit + link (C1) |
 | `sync_runs` | started_at, finished_at, trigger (`manual`/`jadwal`/`api`), since, until, found, added, updated, error | jejak sync |
+| `pr_queue` | repo+number (kunci), url, title, author_login, project_id?, kind (`review`/`updated`/`waiting_author`), rereview, since, additions, deletions, changed_files, new_commits, my_last_state, my_last_review_at, pr_updated_at | antrean review PR — snapshot GitHub, ditimpa tiap refresh, **bukan** catatan kerja (tidak masuk statistik/laporan) |
 
 Baris "Review PR (n PR) di project" **tidak disimpan** — dihitung dari `pull_requests` per (tanggal, project), sehingga tidak bisa tidak sinkron.
 
@@ -127,6 +128,7 @@ Format error: `application/problem+json`. List memakai `?page&per_page`, filter 
 | Keputusan | `GET/POST /decisions` · `GET/PATCH/DELETE /decisions/{id}` · `POST /decisions/{id}/restore` |
 | PR | `GET /pull-requests` (filter project/hasil/author/min_round/q, + total) · `GET /pull-requests/{id}` (+ review, commit) · `PATCH /pull-requests/{id}` (catatan, durasi, project) |
 | Sync | `POST /sync/github` `{since?, until?}` · `GET /sync/runs` |
+| Antrean PR | `GET /pr-queue` · `POST /pr-queue/refresh` |
 | Sprint | `GET/POST /sprints` · `PATCH /sprints/{id}` `{…, shift_following}` · `GET /sprints/current` |
 | Master | `GET/POST/PATCH /projects`, `/projects/{id}/repos` · `/categories` · `/people` |
 | Tampilan | `GET /stats/summary` (KPI, per hari/project/kategori/author, ringkasan naratif pribadi & manajemen, pembanding periode sebelumnya) · `GET /timeline` (default 14 hari) · `GET /follow-ups` · `GET /search?q=` |
@@ -153,6 +155,13 @@ GET  /api/v1/reports/md?period=sprint:13&audience=management
 5. Upsert `pull_requests`, `pr_reviews`, `pr_commits`; project dari `project_repos` (kecuali `project_overridden`); repo tanpa pemetaan → project baru bernama repo + pemetaan otomatis; author baru → `people` baru.
 6. Catat ke `sync_runs`. Jadwal: tiap 2 jam, Sen–Jum 08:00–19:00, plus tombol/API.
 
+### 6.1b Antrean review PR (dashboard)
+Dua `search` GraphQL (biaya 1 poin masing-masing), PR draft diabaikan:
+- `is:pr is:open user-review-requested:<login>` → **Perlu kureview** (hanya request langsung, bukan tim). `since` = event REVIEW_REQUESTED terakhir untuk saya; `rereview` bila saya pernah review.
+- `is:pr is:open reviewed-by:<login>` → review terakhir saya (APPROVED/CHANGES_REQUESTED/COMMENTED) dibandingkan dengan `headRefOid` (cara PR Monitor). Beda → **Ada update** (`new_commits` = commit setelah commit yang direview; force push → pakai waktu review). Sama + CHANGES_REQUESTED → **Menunggu author**. Sisanya tidak masuk antrean.
+
+Refresh: `POST /pr-queue/refresh` (tombol ↻), otomatis dari dashboard bila snapshot > 2 menit (saat dibuka/fokus, cek tiap menit), dan penjadwal tiap 15 menit di jam sync. Notifikasi PR baru tidak dibuat — sudah ditangani aplikasi PR Monitor.
+
 ### 6.2 Catat cepat (B2)
 Pengenal berbasis aturan (bukan AI), di backend:
 `#token` → project (cocokkan nama/alias, tak peka huruf besar), `@token` → kategori, `45m`/`1j`/`1.5h` → durasi, `09:00-10:30` → jam, `hari ini`/`kemarin`/nama hari/`12/11` → tanggal (hari lewat terdekat), `!todo` → status Todo, sisanya → judul. `POST /quick/parse` mengembalikan field + bagian teks yang dikenali untuk disorot di preview.
@@ -172,6 +181,7 @@ Satu struktur data laporan → empat format:
 | Job | Kapan |
 |---|---|
 | Sync GitHub | tiap 2 jam, Sen–Jum 08–19 |
+| Antrean review PR | tiap 15 menit, Sen–Jum 08–19 (dashboard: saat dibuka bila > 2 menit) |
 | Backup `pg_dump` + rotasi 30 hari | 03:00, atau saat start bila backup hari ini belum ada |
 | Pengingat sore (A4) | default 16:30 hari kerja, bila belum ada kegiatan non-PR hari ini |
 | Buat sprint berikutnya | harian 00:05 |

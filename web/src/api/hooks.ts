@@ -110,3 +110,17 @@ export function useApiMutation<V, R>(fn: (v: V) => Promise<R>) {
   const invalidate = useInvalidate()
   return useMutation({ mutationFn: fn, onSuccess: invalidate })
 }
+
+/** Antrean review PR (snapshot di server). Baca DB saja; ambil ulang dari GitHub lewat useRefreshPrQueue. */
+export function usePrQueue() {
+  return useQuery({ queryKey: ['prqueue'], queryFn: () => unwrap(api.GET('/pr-queue')), refetchInterval: 60_000 })
+}
+
+export function useRefreshPrQueue() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: ['prqueue-refresh'],
+    mutationFn: () => unwrap(api.POST('/pr-queue/refresh')),
+    onSuccess: (data) => qc.setQueryData(['prqueue'], data),
+  })
+}

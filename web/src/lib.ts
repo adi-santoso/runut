@@ -55,3 +55,13 @@ export function boldParts(s: string) {
   return s.split('**').map((text, i) => ({ text, bold: i % 2 === 1 }))
 }
 export const stripBold = (s: string) => s.replaceAll('**', '')
+
+/** "5 menit", "3 jam", "2 hari" sejak waktu ISO. */
+export function ago(iso: string, now = Date.now()) {
+  const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000))
+  if (m < 1) return 'baru saja'
+  if (m < 60) return `${m} menit`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h} jam`
+  return `${Math.floor(h / 24)} hari`
+}

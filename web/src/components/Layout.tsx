@@ -5,7 +5,8 @@ import {
   CheckSquare, Clock, FileText, GitPullRequest, Lightbulb, LayoutDashboard, Monitor, Moon, Plus, Search, Settings, Sun, Trash2,
 } from 'lucide-react'
 import { api, unwrap } from '@/api/client'
-import { useFollowUps } from '@/api/hooks'
+import { useFollowUps, usePrQueue } from '@/api/hooks'
+import { queueActionCount } from '@/components/PrQueue'
 import { useCapture } from './capture'
 import { SyncStatus } from './SyncStatus'
 import { setTheme, type ThemeChoice } from '@/lib'
@@ -27,8 +28,13 @@ const navCls = ({ isActive }: { isActive: boolean }) =>
 export function Layout() {
   const { openQuick } = useCapture()
   const follow = useFollowUps()
+  const queue = usePrQueue()
+  const prCount = queueActionCount(queue.data?.items)
+  useEffect(() => {
+    document.title = prCount > 0 ? `(${prCount}) catatanku` : 'catatanku'
+  }, [prCount])
   const badges: Record<string, number> = {
-    pr: follow.data?.waiting_prs.length ?? 0,
+    pr: queueActionCount(queue.data?.items),
     todo: follow.data?.open_todos.length ?? 0,
   }
   const health = useQuery({

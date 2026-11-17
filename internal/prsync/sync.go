@@ -78,7 +78,7 @@ func (s *Service) run(ctx context.Context, since time.Time, until *time.Time) (f
 	if err != nil {
 		return 0, 0, 0, err
 	}
-	login, err := s.login(ctx, client)
+	login, err := s.Login(ctx, client)
 	if err != nil {
 		return 0, 0, 0, err
 	}
@@ -186,7 +186,8 @@ func (s *Service) run(ctx context.Context, since time.Time, until *time.Time) (f
 	return found, added, updated, tx.Commit(ctx)
 }
 
-func (s *Service) login(ctx context.Context, c *github.Client) (string, error) {
+// Login: login GitHub dari setting github_login, atau akun `gh`.
+func (s *Service) Login(ctx context.Context, c *github.Client) (string, error) {
 	if raw, err := store.New(s.Pool).GetSetting(ctx, "github_login"); err == nil {
 		var login string
 		if json.Unmarshal(raw, &login) == nil && login != "" {
@@ -249,4 +250,16 @@ func str(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// MatchProject mencari project untuk repo dari pola yang ada (tanpa membuat project baru).
+func MatchProject(repos []store.ProjectRepo, full string) *int64 {
+	best := -1
+	var id *int64
+	for _, p := range repos {
+		if len(p.Pattern) > best && matchPattern(p.Pattern, full) {
+			best, id = len(p.Pattern), &p.ProjectID
+		}
+	}
+	return id
 }

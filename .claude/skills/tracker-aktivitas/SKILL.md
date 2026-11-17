@@ -1,6 +1,6 @@
 ---
 name: tracker-aktivitas
-description: Mencatat & membaca log kerja tech lead lewat API lokal catatanku (http://localhost:7777). Pakai saat user minta "catat …", "tambah kegiatan/todo/keputusan", "cek/update PR ku hari ini", "tanggal X ngapain", "todo apa yang belum selesai", "ringkasan/laporan sprint N atau bulan X".
+description: Mencatat & membaca log kerja tech lead lewat API lokal catatanku (http://localhost:7777). Pakai saat user minta "catat …", "tambah kegiatan/todo/keputusan", "cek/update PR ku hari ini", "PR mana yang perlu kureview", "tanggal X ngapain", "todo apa yang belum selesai", "ringkasan/laporan sprint N atau bulan X".
 ---
 
 # catatanku — log kerja tech lead (lewat API)
@@ -66,6 +66,7 @@ Sync juga berjalan otomatis tiap 2 jam (Sen–Jum 08–19). Filter: `project_id`
 | Pertanyaan | Endpoint |
 |---|---|
 | "tanggal X ngapain" | `GET /timeline?from=X&to=X` |
+| PR mana yang perlu kureview / ada update | `POST /pr-queue/refresh` (data terbaru) atau `GET /pr-queue` — `kind`: `review`, `updated`, `waiting_author` |
 | todo yang belum selesai | `GET /follow-ups` (todo terbuka + PR menunggu author) atau `GET /activities?open=true` |
 | cari sesuatu | `GET /search?q=kata+kunci` |
 | angka/ringkasan periode | `GET /stats/summary?period=sprint:13` (`narrative.personal` / `narrative.management`) |

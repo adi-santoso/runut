@@ -650,6 +650,37 @@ paths:
               schema: { $ref: "#/components/schemas/FollowUps" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /pr-queue:
+    get:
+      operationId: getPrQueue
+      tags: [review-pr]
+      summary: Antrean review PR (snapshot terakhir dari GitHub)
+      description: |
+        PR terbuka (bukan draft) yang meminta review saya langsung (`review`), yang punya commit baru setelah
+        review terakhir saya (`updated`), atau yang review terakhir saya request changes tanpa commit baru
+        (`waiting_author`). Bukan catatan kerja — tidak masuk statistik/laporan. Refresh otomatis tiap 15 menit
+        di jam kerja; pakai `POST /pr-queue/refresh` untuk data terbaru.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrQueue" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /pr-queue/refresh:
+    post:
+      operationId: refreshPrQueue
+      tags: [review-pr]
+      summary: Ambil ulang antrean review PR dari GitHub sekarang
+      responses:
+        "200":
+          description: Antrean terbaru (bila GitHub gagal, field error terisi dan isi lama dikembalikan)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrQueue" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /search:
     get:
       operationId: search
@@ -1294,6 +1325,37 @@ components:
       properties:
         open_todos: { type: array, items: { $ref: "#/components/schemas/Activity" } }
         waiting_prs: { type: array, items: { $ref: "#/components/schemas/PullRequest" } }
+
+    PrQueueItem:
+      type: object
+      required: [repo, number, url, title, kind, rereview, since, additions, deletions, changed_files, new_commits, pr_updated_at]
+      properties:
+        repo: { type: string, description: owner/name }
+        number: { type: integer }
+        url: { type: string }
+        title: { type: string }
+        author_login: { type: string }
+        project_id: { type: integer, format: int64 }
+        project_name: { type: string }
+        pr_id: { type: integer, format: int64, description: Id catatan PR bila sudah pernah saya review }
+        kind: { type: string, enum: [review, updated, waiting_author] }
+        rereview: { type: boolean, description: Review diminta lagi setelah saya pernah review }
+        since: { type: string, format: date-time, description: "review: diminta sejak · updated: commit baru terakhir · waiting_author: review saya" }
+        additions: { type: integer }
+        deletions: { type: integer }
+        changed_files: { type: integer }
+        new_commits: { type: integer, description: Commit setelah review terakhir saya }
+        my_last_state: { type: string, enum: [APPROVED, CHANGES_REQUESTED, COMMENTED] }
+        my_last_review_at: { type: string, format: date-time }
+        pr_updated_at: { type: string, format: date-time }
+
+    PrQueue:
+      type: object
+      required: [items]
+      properties:
+        refreshed_at: { type: string, format: date-time, description: Refresh terakhir yang berhasil }
+        error: { type: string, description: Error refresh terakhir (bila gagal) }
+        items: { type: array, items: { $ref: "#/components/schemas/PrQueueItem" } }
 
     SearchResult:
       type: object

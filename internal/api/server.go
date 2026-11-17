@@ -10,6 +10,7 @@ import (
 
 	"catatanku/internal/backup"
 	"catatanku/internal/config"
+	"catatanku/internal/prqueue"
 	"catatanku/internal/prsync"
 	"catatanku/internal/sprint"
 	"catatanku/internal/store"
@@ -24,6 +25,7 @@ type Server struct {
 	Sprints *sprint.Service
 	Backups *backup.Service
 	Sync    *prsync.Service
+	Queue   *prqueue.Service
 	Loc     *time.Location
 	AppURL  string // mis. http://127.0.0.1:7777, untuk tautan di notifikasi
 }

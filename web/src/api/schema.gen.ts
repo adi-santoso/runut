@@ -498,6 +498,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pr-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Antrean review PR (snapshot terakhir dari GitHub)
+         * @description PR terbuka (bukan draft) yang meminta review saya langsung (`review`), yang punya commit baru setelah
+         *     review terakhir saya (`updated`), atau yang review terakhir saya request changes tanpa commit baru
+         *     (`waiting_author`). Bukan catatan kerja — tidak masuk statistik/laporan. Refresh otomatis tiap 15 menit
+         *     di jam kerja; pakai `POST /pr-queue/refresh` untuk data terbaru.
+         */
+        get: operations["getPrQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pr-queue/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ambil ulang antrean review PR dari GitHub sekarang */
+        post: operations["refreshPrQueue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/search": {
         parameters: {
             query?: never;
@@ -1096,6 +1136,52 @@ export interface components {
         FollowUps: {
             open_todos: components["schemas"]["Activity"][];
             waiting_prs: components["schemas"]["PullRequest"][];
+        };
+        PrQueueItem: {
+            /** @description owner/name */
+            repo: string;
+            number: number;
+            url: string;
+            title: string;
+            author_login?: string;
+            /** Format: int64 */
+            project_id?: number;
+            project_name?: string;
+            /**
+             * Format: int64
+             * @description Id catatan PR bila sudah pernah saya review
+             */
+            pr_id?: number;
+            /** @enum {string} */
+            kind: "review" | "updated" | "waiting_author";
+            /** @description Review diminta lagi setelah saya pernah review */
+            rereview: boolean;
+            /**
+             * Format: date-time
+             * @description review: diminta sejak · updated: commit baru terakhir · waiting_author: review saya
+             */
+            since: string;
+            additions: number;
+            deletions: number;
+            changed_files: number;
+            /** @description Commit setelah review terakhir saya */
+            new_commits: number;
+            /** @enum {string} */
+            my_last_state?: "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED";
+            /** Format: date-time */
+            my_last_review_at?: string;
+            /** Format: date-time */
+            pr_updated_at: string;
+        };
+        PrQueue: {
+            /**
+             * Format: date-time
+             * @description Refresh terakhir yang berhasil
+             */
+            refreshed_at?: string;
+            /** @description Error refresh terakhir (bila gagal) */
+            error?: string;
+            items: components["schemas"]["PrQueueItem"][];
         };
         SearchResult: {
             /** @enum {string} */
@@ -2192,6 +2278,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowUps"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPrQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrQueue"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    refreshPrQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Antrean terbaru (bila GitHub gagal, field error terisi dan isi lama dikembalikan) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrQueue"];
                 };
             };
             default: components["responses"]["Problem"];
