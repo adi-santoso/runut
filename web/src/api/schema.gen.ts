@@ -549,6 +549,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Laporan periode (sprint/bulan/kustom) — Markdown, HTML cetak, HTML presentasi, atau Excel
+         * @description `md` = Markdown, `html` = dokumen siap cetak/PDF, `slides` = satu file HTML presentasi (tanpa internet),
+         *     `xlsx` = Excel (ringkasan, kegiatan, PR). `audience=management` menyembunyikan rasio langsung approve,
+         *     rincian author, dan daftar PR per baris.
+         */
+        get: operations["getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReminder"];
+        /** Atur pengingat sore (hari kerja, bila hari itu belum ada catatan selain review PR) */
+        put: operations["updateReminder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/reminder/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kirim notifikasi pengingat sekarang (untuk mencoba) */
+        post: operations["testReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/backups": {
         parameters: {
             query?: never;
@@ -1064,6 +1120,11 @@ export interface components {
             deleted_at: string;
             /** Format: date-time */
             purge_at: string;
+        };
+        Reminder: {
+            enabled: boolean;
+            /** @example 16:30 */
+            time: string;
         };
     };
     responses: {
@@ -2194,6 +2255,106 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Dihapus permanen */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getReport: {
+        parameters: {
+            query?: {
+                from?: components["parameters"]["From"];
+                to?: components["parameters"]["To"];
+                /** @description `sprint:<nomor>`, `sprint:current`, atau `month:YYYY-MM`. Mengabaikan from/to. */
+                period?: components["parameters"]["Period"];
+                project_id?: number;
+                audience?: "personal" | "management";
+                /** @description Kirim sebagai lampiran (unduh) */
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                format: "md" | "html" | "slides" | "xlsx";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Laporan */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown; charset=utf-8": string;
+                    "text/html; charset=utf-8": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminder"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reminder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminder"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Terkirim */
             204: {
                 headers: {
                     [name: string]: unknown;

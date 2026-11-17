@@ -43,6 +43,15 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     openActivity: (opts) => setState({ kind: 'activity', ...opts }),
     openDecision: (editing) => setState({ kind: 'decision', editing }),
   }
+  // Dari notifikasi pengingat sore: /?catat=1 langsung membuka catat cepat.
+  useEffect(() => {
+    const u = new URL(window.location.href)
+    if (u.searchParams.get('catat') === '1') {
+      u.searchParams.delete('catat')
+      window.history.replaceState(null, '', u.pathname + u.search)
+      setState({ kind: 'quick', mode: 'catat' })
+    }
+  }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return

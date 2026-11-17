@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} — presentasi</title>
+<style>
+{{template "style.css"}}
+html,body{height:100%;background:#d9d6cf;overflow:hidden}
+.deck{position:fixed;inset:0;display:grid;place-items:center}
+.slide{position:absolute;width:1280px;height:720px;background:var(--surface);border-radius:28px;padding:72px 88px;display:none;flex-direction:column;
+  background-image:radial-gradient(700px 420px at 100% -10%,#2f5bff1f,transparent 60%),radial-gradient(600px 380px at -10% 110%,#ff7a3d14,transparent 60%);
+  box-shadow:0 30px 80px -30px #12142255;transform-origin:center}
+.slide.on{display:flex}
+.kicker{font-size:18px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:76px;line-height:1.02;letter-spacing:-.03em;margin:18px 0 0}
+h2{font-size:42px;letter-spacing:-.02em;margin:12px 0 34px}
+.sub{font-size:24px;color:var(--muted);margin-top:22px}
+.lead{font-size:34px;line-height:1.5;letter-spacing:-.01em;margin:auto 0}
+.lead b:first-of-type{color:var(--accent)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:auto;margin-bottom:auto}
+.kpi{border:1px solid var(--line);border-radius:22px;padding:26px 30px;background:#fff8}
+.kpi .l{font-size:18px;color:var(--muted);font-weight:600}.kpi .v{font-size:64px;font-weight:700;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}.kpi .n{font-size:16px;color:var(--faint)}
+.chart{flex:1;display:flex;flex-direction:column}
+.plot{flex:1;position:relative;margin-left:40px}
+.grid-l{position:absolute;left:-40px;right:0;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--faint)}
+.grid-l span{width:28px;text-align:right}.grid-l i{flex:1;height:1px;background:var(--line)}
+.bars{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-around;gap:10px}
+.bar{flex:1;max-width:70px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative}
+.bar .a{background:var(--accent);border-radius:0 0 0 0}.bar .o{background:var(--accent2);border-radius:5px 5px 0 0}.bar .a:first-child{border-radius:5px 5px 0 0}
+.bar em{position:absolute;left:50%;transform:translate(-50%,-100%);font-style:normal;font-size:15px;font-weight:600;color:var(--muted);padding-bottom:4px}
+.labels{display:flex;justify-content:space-around;gap:10px;margin:10px 0 0 40px;font-size:15px;color:var(--faint);text-align:center}
+.labels span{flex:1;max-width:70px}.labels b{display:block;color:var(--muted)}
+.legend{display:flex;gap:24px;font-size:16px;color:var(--muted);margin-top:-18px;margin-bottom:20px}.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:8px;vertical-align:-2px}
+.hbars{list-style:none;padding:0;margin:0;display:grid;gap:16px}
+.hbars .r{display:flex;justify-content:space-between;font-size:21px}.hbars .t{height:14px;border-radius:99px;background:var(--sunken);margin-top:7px}.hbars .f{height:14px;border-radius:99px;background:var(--accent)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:20px;overflow:hidden}
+.card{border:1px solid var(--line);border-radius:20px;padding:22px 26px;background:#fff8}
+.card .m{font-size:15px;color:var(--faint)}.card h3{font-size:24px;margin:8px 0 8px;line-height:1.25}.card p{font-size:17px;color:var(--muted);margin:0;line-height:1.45}
+table{width:100%;border-collapse:collapse;font-size:20px}th{text-align:left;color:var(--faint);font-weight:600;font-size:15px;padding:10px 12px;border-bottom:2px solid var(--line)}td{padding:11px 12px;border-bottom:1px solid var(--line)}
+.foot{position:absolute;left:88px;right:88px;bottom:34px;display:flex;justify-content:space-between;font-size:14px;color:var(--faint)}
+.progress{position:fixed;left:0;bottom:0;height:4px;background:var(--accent);transition:width .25s}
+.hint{position:fixed;right:16px;bottom:12px;font-size:12px;color:#5658;font-family:inherit}
+@media print{@page{size:1280px 720px;margin:0}html,body{overflow:visible;background:#fff;height:auto}.deck{position:static;display:block}.slide{position:relative;display:flex!important;transform:none!important;border-radius:0;box-shadow:none;break-after:page}.progress,.hint{display:none}}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<section class="slide">
+  <div class="kicker">Laporan {{.Audience}}</div>
+  <h1 style="margin-top:auto">{{.Title}}</h1>
+  <div class="sub">{{.Range}}</div>
+  <div class="sub" style="font-size:19px;margin-top:8px;margin-bottom:auto">{{.Meta}}</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Ringkasan</div>
+  <p class="lead">{{html .Narrative}}</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Angka utama</div>
+  <div class="kpis">
+  {{range $i, $n := .Numbers}}{{if lt $i 6}}<div class="kpi"><div class="l">{{$n.Label}}</div><div class="v">{{$n.Value}}</div>{{with $n.Note}}<div class="n">{{.}}</div>{{end}}</div>{{end}}
+  {{end}}</div>
+</section>
+
+{{if .Chart.Bars}}
+<section class="slide">
+  <div class="kicker">Aktivitas per hari</div>
+  <h2>{{num .S.PullRequests.Total}} PR direview{{if .S.Activities.Total}}, {{.S.Activities.Total}} kegiatan lain{{end}}</h2>
+  <div class="legend"><span><i style="background:var(--accent)"></i>Review PR</span><span><i style="background:var(--accent2)"></i>Kegiatan &amp; keputusan</span></div>
+  <div class="chart">
+    <div class="plot">
+      {{range $i, $t := .Chart.Ticks}}<div class="grid-l" style="top:{{if eq $i 0}}0{{else if eq $i 1}}33.3{{else if eq $i 2}}66.6{{else}}100{{end}}%"><span>{{$t}}</span><i></i></div>{{end}}
+      <div class="bars">
+      {{range .Chart.Bars}}<div class="bar">{{if or .PRs .Other}}<em style="bottom:{{printf "%.1f" (add2 .PRPct .OtPct)}}%">{{add .PRs .Other}}</em>{{end}}{{if .Other}}<div class="o" style="height:{{printf "%.1f" .OtPct}}%"></div>{{end}}{{if .PRs}}<div class="a" style="height:{{printf "%.1f" .PRPct}}%"></div>{{end}}</div>
+      {{end}}</div>
+    </div>
+    <div class="labels">{{range .Chart.Bars}}<span>{{.Label}}<b>{{.Day}}</b></span>{{end}}</div>
+  </div>
+</section>
+{{end}}
+
+{{if .S.ByProject}}
+<section class="slide">
+  <div class="kicker">PR per project</div>
+  <h2>{{.S.PullRequests.Projects}} project direview</h2>
+  {{$m := maxPR .S.ByProject}}
+  <ul class="hbars">
+  {{range firstN 8 .S.ByProject}}{{if .PullRequests}}<li><div class="r"><span>{{.Name}}</span><b>{{.PullRequests}}</b></div><div class="t"><div class="f" style="width:{{printf "%.1f" (pctOf .PullRequests $m)}}%"></div></div></li>{{end}}
+  {{end}}</ul>
+</section>
+{{end}}
+
+{{if or .Decisions .Highlights}}
+<section class="slide">
+  <div class="kicker">Keputusan teknis &amp; sorotan</div>
+  <h2>{{with .Decisions}}{{len .}} keputusan teknis{{if $.Highlights}} · {{end}}{{end}}{{with .Highlights}}{{len .}} analisa, insiden &amp; arsitektur{{end}}</h2>
+  <div class="cards">
+  {{range $i, $d := .Decisions}}{{if lt $i 4}}<div class="card"><div class="m">{{day $d.Date.Time}}{{with $d.ProjectName}} · {{.}}{{end}}</div><h3>{{$d.Title}}</h3>{{with $d.Decision}}<p>{{.}}</p>{{else}}{{with $d.Rationale}}<p>{{.}}</p>{{end}}{{end}}</div>{{end}}{{end}}
+  {{range $i, $a := .Highlights}}{{if lt (add $i (len $.Decisions)) 4}}<div class="card"><div class="m">{{day $a.Date.Time}} · {{$a.CategoryName}}{{with $a.ProjectName}} · {{.}}{{end}}</div><h3>{{$a.Title}}</h3>{{with $a.Notes}}<p>{{.}}</p>{{end}}</div>{{end}}{{end}}
+  </div>
+</section>
+{{end}}
+
+{{if .Projects}}
+<section class="slide">
+  <div class="kicker">Rincian per project</div>
+  <h2>Catatan per project</h2>
+  <table><thead><tr><th>Project</th><th class="num">PR direview</th><th class="num">Kegiatan</th><th class="num">Keputusan</th></tr></thead><tbody>
+  {{range firstN 9 .Projects}}<tr><td>{{.Name}}</td><td class="num">{{.PullRequests}}</td><td class="num">{{.Activities}}</td><td class="num">{{.Decisions}}</td></tr>{{end}}
+  </tbody></table>
+</section>
+{{end}}
+
+{{if .Authors}}
+<section class="slide">
+  <div class="kicker">Per author · pribadi</div>
+  <h2>PR per author &amp; revisi</h2>
+  <table><thead><tr><th>Author</th><th class="num">PR</th><th class="num">Perlu revisi</th></tr></thead><tbody>
+  {{range $i, $a := .Authors}}{{if lt $i 9}}<tr><td>{{with $a.Name}}{{.}} · {{end}}{{$a.Login}}</td><td class="num">{{$a.PullRequests}}</td><td class="num">{{$a.NeededRevision}}</td></tr>{{end}}{{end}}
+  </tbody></table>
+</section>
+{{end}}
+
+<section class="slide">
+  <div class="kicker">Terima kasih</div>
+  <h1 style="margin-top:auto;font-size:64px">{{.Title}}</h1>
+  <div class="sub" style="margin-bottom:auto">Pertanyaan &amp; diskusi</div>
+</section>
+
+</div>
+<div class="progress"></div>
+<div class="hint">← → untuk pindah · F layar penuh</div>
+<script>
+const slides=[...document.querySelectorAll('.slide')];let i=0;
+slides.forEach((s,n)=>{const f=document.createElement('div');f.className='foot';f.innerHTML='<span>{{.Title}} · {{.Range}}</span><span>'+(n+1)+' / '+slides.length+'</span>';s.appendChild(f)});
+function fit(){const k=Math.min(innerWidth/1340,innerHeight/770);slides.forEach(s=>s.style.transform='scale('+k+')')}
+function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,k)=>s.classList.toggle('on',k===i));document.querySelector('.progress').style.width=((i+1)/slides.length*100)+'%';history.replaceState(null,'','#'+(i+1))}
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))show(i+1);else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))show(i-1);else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);else if(e.key==='f'||e.key==='F')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()});
+addEventListener('click',e=>show(i+(e.clientX>innerWidth/3?1:-1)));
+addEventListener('resize',fit);fit();show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import (
 
 	"catatanku/internal/backup"
 	"catatanku/internal/prsync"
+	"catatanku/internal/reminder"
 	"catatanku/internal/sprint"
 	"catatanku/internal/store"
 	"catatanku/internal/trash"
@@ -26,6 +27,9 @@ type Scheduler struct {
 	SyncFrom  string
 	SyncTo    string
 	lastSync  time.Time
+	// Pengingat sore: notifikasi bila hari kerja itu belum ada catatan selain review PR.
+	AppURL       string
+	lastReminder string // tanggal (YYYY-MM-DD) pengingat terakhir dikirim
 }
 
 // Run memeriksa jadwal setiap menit sampai ctx selesai.
@@ -76,6 +80,9 @@ func (s *Scheduler) tick(ctx context.Context) {
 	}
 
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	if workday && s.lastReminder != now.Format("2006-01-02") {
+		s.remind(ctx, now, today)
+	}
 	if created, err := s.Sprints.EnsureUpTo(ctx, today); err != nil {
 		slog.Error("membuat sprint gagal", "err", err)
 	} else {
@@ -90,4 +97,29 @@ func deref(p *int32) int32 {
 		return 0
 	}
 	return *p
+}
+
+func (s *Scheduler) remind(ctx context.Context, now, today time.Time) {
+	q := store.New(s.Sync.Pool)
+	set, err := reminder.Load(ctx, q)
+	if err != nil || !set.Enabled {
+		return
+	}
+	hm := now.Format("15:04")
+	// Hanya dalam 2 jam setelah jam pengingat (mis. laptop baru bangun), supaya tidak muncul malam hari.
+	until := now.Add(-2 * time.Hour).Format("15:04")
+	if hm < set.Time || until >= set.Time {
+		return
+	}
+	s.lastReminder = now.Format("2006-01-02")
+	n, err := q.CountRecordsOn(ctx, today)
+	if err != nil || n > 0 {
+		return
+	}
+	if err := reminder.Notify(ctx, "catatanku", "Hari ini belum ada catatan selain review PR. Ada meeting, analisa, atau keputusan yang perlu dicatat?",
+		s.AppURL+"/?catat=1"); err != nil {
+		slog.Error("pengingat sore gagal", "err", err)
+	} else {
+		slog.Info("pengingat sore dikirim")
+	}
 }

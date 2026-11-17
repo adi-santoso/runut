@@ -6,6 +6,5 @@
 /web/dist/*
 !/web/dist/.gitkeep
 *.xlsx
-!/arsip/*.xlsx
 .env
 /web/tsconfig.tsbuildinfo

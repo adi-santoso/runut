@@ -13,6 +13,7 @@ const tabs = [
   { key: 'project', label: 'Project & repo' },
   { key: 'kategori', label: 'Kategori' },
   { key: 'orang', label: 'Orang' },
+  { key: 'pengingat', label: 'Pengingat' },
 ] as const
 
 export function Settings() {
@@ -36,6 +37,7 @@ export function Settings() {
       {cur === 'project' && <ProjectTab />}
       {cur === 'kategori' && <CategoryTab />}
       {cur === 'orang' && <PeopleTab />}
+      {cur === 'pengingat' && <ReminderTab />}
     </div>
   )
 }
@@ -346,5 +348,44 @@ function PersonDialog({ person, onClose }: { person: Person | 'new' | null; onCl
         </div>
       </div>
     </Dialog>
+  )
+}
+
+// ---------- pengingat ----------
+
+function ReminderTab() {
+  const rem = useQuery({ queryKey: ['reminder'], queryFn: () => unwrap(api.GET('/settings/reminder')) })
+  const [enabled, setEnabled] = useState(true)
+  const [time, setTime] = useState('16:30')
+  const [saved, setSaved] = useState(false)
+  useEffect(() => {
+    if (rem.data) {
+      setEnabled(rem.data.enabled)
+      setTime(rem.data.time)
+    }
+  }, [rem.data])
+  const save = useApiMutation(() => unwrap(api.PUT('/settings/reminder', { body: { enabled, time } })))
+  const test = useApiMutation(() => unwrap(api.POST('/settings/reminder/test')))
+  return (
+    <div className="card max-w-xl space-y-4 p-5">
+      <p className="text-sm text-muted">
+        Notifikasi macOS di hari kerja bila sampai jam ini belum ada catatan selain review PR (kegiatan atau keputusan teknis).
+        Klik notifikasinya untuk langsung membuka catat cepat.
+      </p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Aktifkan pengingat sore
+      </label>
+      <Field label="Jam pengingat">
+        <input type="time" className={`${inputCls} w-36`} value={time} onChange={(e) => setTime(e.target.value)} disabled={!enabled} />
+      </Field>
+      <ErrorText error={save.error || test.error} />
+      <div className="flex gap-2">
+        <Button variant="primary" disabled={save.isPending || !time}
+          onClick={() => save.mutate(undefined, { onSuccess: () => { setSaved(true); setTimeout(() => setSaved(false), 1500) } })}>
+          {saved ? 'Tersimpan' : 'Simpan'}
+        </Button>
+        <Button onClick={() => test.mutate(undefined)} disabled={test.isPending}>Kirim contoh notifikasi</Button>
+      </div>
+    </div>
   )
 }

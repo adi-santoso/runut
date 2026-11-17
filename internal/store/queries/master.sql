@@ -86,3 +86,12 @@ RETURNING *;
 
 -- name: GetSetting :one
 SELECT value FROM settings WHERE key = $1;
+
+-- name: SetSetting :exec
+INSERT INTO settings (key, value) VALUES ($1, $2)
+ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now();
+
+-- name: CountRecordsOn :one
+-- Catatan selain review PR pada satu tanggal (untuk pengingat sore).
+SELECT ((SELECT count(*) FROM activities a WHERE a.date = sqlc.arg(day)::date AND a.deleted_at IS NULL) +
+        (SELECT count(*) FROM decisions d WHERE d.date = sqlc.arg(day)::date AND d.deleted_at IS NULL))::int AS n;

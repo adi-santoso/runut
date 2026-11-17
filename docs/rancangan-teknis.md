@@ -130,7 +130,8 @@ Format error: `application/problem+json`. List memakai `?page&per_page`, filter 
 | Sprint | `GET/POST /sprints` · `PATCH /sprints/{id}` `{…, shift_following}` · `GET /sprints/current` |
 | Master | `GET/POST/PATCH /projects`, `/projects/{id}/repos` · `/categories` · `/people` |
 | Tampilan | `GET /stats/summary` (KPI, per hari/project/kategori/author, ringkasan naratif pribadi & manajemen, pembanding periode sebelumnya) · `GET /timeline` (default 14 hari) · `GET /follow-ups` · `GET /search?q=` |
-| Laporan | `GET /reports?period=sprint:13&audience=personal\|management&format=json\|md\|html\|xlsx` |
+| Laporan | `GET /reports/{md\|html\|slides\|xlsx}?period=sprint:13&audience=personal\|management[&download=true]` |
+| Pengingat | `GET/PUT /settings/reminder` `{enabled, time}` · `POST /settings/reminder/test` |
 | Sampah | `GET /trash` · `DELETE /trash/{kind}/{id}` (hapus permanen); otomatis bersih setelah 30 hari (bareng backup harian) |
 | Sistem | `GET/PATCH /settings` · `POST /backups` · `GET /backups` |
 | Dokumentasi | `GET /api/docs` (Swagger UI / Scalar dari spec yang sama) |
@@ -139,7 +140,7 @@ Contoh pemakaian oleh Claude:
 ```
 POST /api/v1/quick   {"text": "Diskusi arsitektur refund QRIS #wawawa @keputusan 45m"}
 POST /api/v1/sync/github {"since": "2026-11-16"}
-GET  /api/v1/reports?period=sprint:13&audience=management&format=md
+GET  /api/v1/reports/md?period=sprint:13&audience=management
 ```
 
 ## 6. Logika penting
@@ -204,7 +205,7 @@ Satu struktur data laporan → empat format:
 
 ## 10. Keputusan kecil yang saya ambil (bisa diubah)
 - Port **7777**, hanya `127.0.0.1`, tanpa token.
-- Kode aplikasi tinggal di folder `catatanku` ini (di-init sebagai repo git). Excel lama **tetap di tempatnya sampai M4** (skill lama masih memakainya), baru dipindah ke `arsip/` saat skill beralih ke API.
+- Kode aplikasi tinggal di folder `catatanku` ini (di-init sebagai repo git). Sejak M4 Excel lama ada di `arsip/` (tidak di-commit) dan skill memakai API.
 - `make dev` memakai port 7778 untuk API agar tidak bentrok dengan layanan di 7777.
 - `terminal-notifier` di-install lewat Homebrew untuk notifikasi yang bisa diklik.
 - Laporan HTML presentasi dibuat di backend (bukan di browser) supaya Claude juga bisa memintanya lewat API.

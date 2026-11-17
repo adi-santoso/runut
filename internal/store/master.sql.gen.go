@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
 const addProjectRepo = `-- name: AddProjectRepo :one
@@ -30,6 +31,19 @@ func (q *Queries) AddProjectRepo(ctx context.Context, arg AddProjectRepoParams) 
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const countRecordsOn = `-- name: CountRecordsOn :one
+SELECT ((SELECT count(*) FROM activities a WHERE a.date = $1::date AND a.deleted_at IS NULL) +
+        (SELECT count(*) FROM decisions d WHERE d.date = $1::date AND d.deleted_at IS NULL))::int AS n
+`
+
+// Catatan selain review PR pada satu tanggal (untuk pengingat sore).
+func (q *Queries) CountRecordsOn(ctx context.Context, day time.Time) (int32, error) {
+	row := q.db.QueryRow(ctx, countRecordsOn, day)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
 }
 
 const createCategory = `-- name: CreateCategory :one
@@ -357,6 +371,21 @@ func (q *Queries) ListProjects(ctx context.Context, includeArchived bool) ([]Pro
 		return nil, err
 	}
 	return items, nil
+}
+
+const setSetting = `-- name: SetSetting :exec
+INSERT INTO settings (key, value) VALUES ($1, $2)
+ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now()
+`
+
+type SetSettingParams struct {
+	Key   string
+	Value []byte
+}
+
+func (q *Queries) SetSetting(ctx context.Context, arg SetSettingParams) error {
+	_, err := q.db.Exec(ctx, setSetting, arg.Key, arg.Value)
+	return err
 }
 
 const updateCategory = `-- name: UpdateCategory :one

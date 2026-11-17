@@ -691,6 +691,71 @@ paths:
         "204": { description: Dihapus permanen }
         default: { $ref: "#/components/responses/Problem" }
 
+  /reports/{format}:
+    get:
+      operationId: getReport
+      tags: [laporan]
+      summary: Laporan periode (sprint/bulan/kustom) — Markdown, HTML cetak, HTML presentasi, atau Excel
+      description: |
+        `md` = Markdown, `html` = dokumen siap cetak/PDF, `slides` = satu file HTML presentasi (tanpa internet),
+        `xlsx` = Excel (ringkasan, kegiatan, PR). `audience=management` menyembunyikan rasio langsung approve,
+        rincian author, dan daftar PR per baris.
+      parameters:
+        - { name: format, in: path, required: true, schema: { type: string, enum: [md, html, slides, xlsx] } }
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+        - { $ref: "#/components/parameters/Period" }
+        - { name: project_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: audience, in: query, schema: { type: string, enum: [personal, management], default: personal } }
+        - { name: download, in: query, description: Kirim sebagai lampiran (unduh), schema: { type: boolean } }
+      responses:
+        "200":
+          description: Laporan
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            "text/markdown; charset=utf-8": { schema: { type: string } }
+            "text/html; charset=utf-8": { schema: { type: string } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /settings/reminder:
+    get:
+      operationId: getReminder
+      tags: [sistem]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reminder" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: updateReminder
+      tags: [sistem]
+      summary: Atur pengingat sore (hari kerja, bila hari itu belum ada catatan selain review PR)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Reminder" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reminder" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /settings/reminder/test:
+    post:
+      operationId: testReminder
+      tags: [sistem]
+      summary: Kirim notifikasi pengingat sekarang (untuk mencoba)
+      responses:
+        "204": { description: Terkirim }
+        default: { $ref: "#/components/responses/Problem" }
+
   /backups:
     get:
       operationId: listBackups
@@ -1251,3 +1316,10 @@ components:
         title: { type: string }
         deleted_at: { type: string, format: date-time }
         purge_at: { type: string, format: date-time }
+
+    Reminder:
+      type: object
+      required: [enabled, time]
+      properties:
+        enabled: { type: boolean }
+        time: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", example: "16:30" }

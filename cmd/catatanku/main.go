@@ -143,13 +143,14 @@ func serve(ctx context.Context, cfg config.Config) error {
 	sprints := &sprint.Service{Pool: pool, Loc: cfg.Location}
 	bk := backups(cfg)
 	syncer := &prsync.Service{Pool: pool, Loc: cfg.Location}
-	handler, err := httpserver.New(&api.Server{Pool: pool, Sprints: sprints, Backups: bk, Sync: syncer, Loc: cfg.Location})
+	handler, err := httpserver.New(&api.Server{Pool: pool, Sprints: sprints, Backups: bk, Sync: syncer, Loc: cfg.Location, AppURL: "http://" + cfg.Addr})
 	if err != nil {
 		return err
 	}
 	go (&scheduler.Scheduler{
 		Backups: bk, Sprints: sprints, Loc: cfg.Location, BackupAt: "03:00",
 		Sync: syncer, SyncEvery: 2 * time.Hour, SyncFrom: "08:00", SyncTo: "19:00",
+		AppURL: "http://" + cfg.Addr,
 	}).Run(ctx)
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}

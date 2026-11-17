@@ -8,6 +8,7 @@ import { Timeline } from './pages/Timeline'
 import { PullRequests } from './pages/PullRequests'
 import { Settings } from './pages/Settings'
 import { Trash } from './pages/Trash'
+import { Reports } from './pages/Reports'
 
 export default function App() {
   return (
@@ -18,7 +19,7 @@ export default function App() {
         <Route path="pr" element={<PullRequests />} />
         <Route path="keputusan" element={<Decisions />} />
         <Route path="todo" element={<Todo />} />
-        <Route path="laporan" element={<Soon title="Laporan" stage="M4" />} />
+        <Route path="laporan" element={<Reports />} />
         <Route path="pengaturan" element={<Settings />} />
         <Route path="sampah" element={<Trash />} />
         <Route path="*" element={<Soon title="Halaman tidak ada" />} />

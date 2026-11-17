@@ -53,9 +53,11 @@ export function Home() {
           <Button onClick={() => sync.mutate(undefined)} disabled={sync.isPending} title="Tarik review PR terbaru dari GitHub">
             <RefreshCw className={`h-4 w-4 ${sync.isPending ? 'animate-spin' : ''}`} /> Sync PR
           </Button>
-          <Button disabled title="Tersedia di M4">
-            <FileText className="h-4 w-4" /> Laporan
-          </Button>
+          <Link to={`/laporan${window.location.search}`}>
+            <Button tabIndex={-1}>
+              <FileText className="h-4 w-4" /> Laporan
+            </Button>
+          </Link>
           <Button variant="primary" onClick={() => openQuick('catat')}>
             <Plus className="h-4 w-4" /> Catat
           </Button>

@@ -1,40 +1,90 @@
 ---
 name: tracker-aktivitas
-description: Mengedit/menambah catatan di Tracker Aktivitas Tech Lead (file xlsx di folder ini). Pakai saat user minta "catat", "tambah kegiatan/todo", "cek PR ku hari ini", atau "update catatan sampai hari ini".
+description: Mencatat & membaca log kerja tech lead lewat API lokal catatanku (http://localhost:7777). Pakai saat user minta "catat …", "tambah kegiatan/todo/keputusan", "cek/update PR ku hari ini", "tanggal X ngapain", "todo apa yang belum selesai", "ringkasan/laporan sprint N atau bulan X".
 ---
 
-# Tracker Aktivitas Tech Lead
+# catatanku — log kerja tech lead (lewat API)
 
-File: satu-satunya `*.xlsx` di folder ini (saat ini `work_logs_adi.xlsx`). Bahasa UI: Indonesia.
-**Jangan edit xlsx dengan cara manual/ditimpa ulang** (rumus, validasi, conditional formatting, dan 6 grafik bisa rusak/hilang). Selalu pakai script di bawah; script otomatis bikin backup di `.backup/` sebelum menyimpan.
-
-## Cara pakai (dari folder ini)
+Semua data ada di aplikasi lokal **catatanku** (Go + PostgreSQL), berjalan sebagai layanan di
+`http://localhost:7777`. **Semua baca/tulis lewat API** — jangan menulis langsung ke database dan jangan
+mengubah Excel lama di `arsip/` (sudah tidak dipakai). Spesifikasi lengkap: `GET /api/openapi.json`
+(atau buka `http://localhost:7777/api/docs`). Bahasa UI & data: Indonesia, zona waktu WIB.
 
 ```bash
-python3 -m pip install openpyxl          # sekali saja
-S=.claude/skills/tracker-aktivitas/scripts/tracker.py
-python3 $S info                                    # cek tanggal terakhir di Log & Detail PR
-python3 $S sync-prs --since 2026-11-06 --dry-run   # lihat dulu PR yang akan dicatat
-python3 $S sync-prs --since 2026-11-13 --until 2026-11-13   # hanya satu hari (opsi --dry-run diletakkan sebelum nama perintah: `$S --dry-run sync-prs ...`)
-python3 $S sync-prs --since 2026-11-06              # tarik review PR dari GitHub (butuh `gh` login) -> Detail PR + Log
-python3 $S add-activity --date 2026-11-09 --project Wawawa --category Meeting --text "Diskusi prototype" [--minutes 60]
+B=http://localhost:7777/api/v1
+curl -s $B/healthz            # cek server; bila mati: ./bin/catatanku status (atau make install)
+curl -s $B/meta               # project, kategori, orang (id & nama), sprint berjalan, hari ini
 ```
 
-Alur "update sampai hari ini": `info` → ambil tanggal terakhir → `sync-prs --since <tanggal terakhir>` (aman dijalankan ulang, PR yang sudah ada hanya diperbarui hasilnya) → tambahkan kegiatan non-PR lewat `add-activity` jika user menyebutkannya.
+## Aturan mencatat
 
-## Aturan data
+- Yang user suruh catat = **sudah selesai** (status `done`, default). Pakai `todo` / `in_progress` / `blocked`
+  hanya bila user bilang belum dikerjakan; untuk todo boleh isi `priority` (rendah/sedang/tinggi) & `deadline`.
+- Isi `"source": "claude"` pada setiap tulisan dari Claude.
+- Review PR **tidak** dicatat manual sebagai kegiatan — ditarik dari GitHub lewat sync.
+- Keputusan teknis (pilih A vs B, standar baru, arsitektur) dicatat sebagai **keputusan** (`/decisions`), bukan kegiatan biasa.
+- Setelah mencatat, laporkan ke user apa yang tersimpan (tanggal, project, kategori, judul).
 
-- Yang user suruh catat = **sudah selesai** → Status `Done`, tanpa Prioritas/Deadline. Status Todo/In Progress/Blocked hanya jika user bilang belum dikerjakan (kalau begitu isi `--status Todo --priority Tinggi --deadline YYYY-MM-DD`).
-- Kategori: PR Review, Coding, Meeting, 1:1/Mentoring, Planning, Incident/Bug, Arsitektur, Dokumentasi, Lainnya. Project harus ada di sheet **Master** (kolom A, maks 19); project baru otomatis ditambah ke Master, tapi sheet ringkasan (Dashboard, Bulanan, Per Project, Ringkasan PR) hanya memuat 15 project pertama — beri tahu user.
-- Review PR **tidak** ditulis manual di Log: satu baris Log per (tanggal, project) berkategori `PR Review`, kolom Kegiatan/Durasi/Link berupa rumus yang menghitung dari sheet **Detail PR**. `sync-prs` mengurus ini.
-- Detail PR: satu baris per PR. Tanggal = review pertama (WIB, UTC+7). Hasil = keputusan terakhir bukan-Commented (Approved / Request Changes / Commented). Review ke- = jumlah Request Changes + 1 bila Approved, selain itu max(jumlah RC, 1). Komentar = jumlah komentar inline user.
-- Baris Log & Detail PR harus terurut tanggal; script mengurutkan otomatis (yang sama tanggal tetap urutan input). Jangan sisipkan baris/kolom dan jangan menggeser data.
+## Resep
 
-## Struktur sheet (untuk referensi)
+**Catat cepat (paling mudah)** — satu kalimat dengan penanda; cek dulu dengan `/quick/parse` bila ragu:
+```bash
+curl -s -X POST $B/quick -H 'content-type: application/json' \
+  -d '{"text":"Meeting weekly progress dengan tim Wawawa #wawawa @meeting 1j kemarin +anas","source":"claude"}'
+```
+Penanda: `#project` · `@kategori` (meeting, analisa, keputusan, coding, planning, insiden, arsitektur, dokumentasi, 1:1, lainnya) ·
+`+orang` · durasi `45m` / `1.5j` · jam `09:00-10:30` · tanggal `hari ini` / `kemarin` / `jumat` / `jumat lalu` / `12/11` / `2026-11-12` ·
+`!todo` `!progress` `!blocked` `!tinggi` `!sedang` `!rendah`. Token yang tidak dikenali → 400 (perbaiki, jangan dipaksa).
+Tanpa `@kategori`, kategori ditebak dari kata kunci (cadangan "Lainnya").
 
-Panduan, **Log** (A Tanggal, B Project, C Kategori, D Kegiatan, E Durasi menit, F Status, G Prioritas, H Deadline, I Link/Ref, J Catatan; K–O otomatis; terisi sampai baris 500), **Detail PR** (header baris 4, data mulai baris 5 sampai 504; A–J input, K–N otomatis), Ringkasan PR, Todo Aktif, Harian, Bulanan, Per Project, Dashboard, Master. Kolom "(auto)" berisi rumus — jangan ditimpa. Rumus hanya fungsi era Excel 2007 (SUMIFS, COUNTIFS, INDEX/MATCH, SUMPRODUCT, IFERROR, HYPERLINK); jangan pakai XLOOKUP/FILTER.
+**Catat lengkap** (id dari `/meta`):
+```bash
+curl -s -X POST $B/activities -H 'content-type: application/json' -d '{
+  "date":"2026-11-17","project_id":17,"category_id":5,"title":"Analisa server dev mati (OOM)",
+  "start_time":"09:00","end_time":"10:30","notes":"…","person_ids":[9],
+  "links":[{"url":"https://…","label":"laporan insiden"}],"source":"claude"}'
+```
+Ubah: `GET /activities/{id}` lalu `PUT /activities/{id}` dengan **objek lengkap** (PUT mengganti semua field).
+Selesai: `POST /activities/{id}/complete`. Hapus (ke sampah, bisa dipulihkan 30 hari): `DELETE /activities/{id}`.
 
-## Catatan
+**Keputusan teknis**:
+```bash
+curl -s -X POST $B/decisions -H 'content-type: application/json' -d '{
+  "date":"2026-11-17","project_id":17,"title":"Batasi memori container dev",
+  "context":"…","options":"…","decision":"…","rationale":"…","consequences":"…","source":"claude"}'
+```
 
-- Rumus tidak ikut dihitung saat disimpan oleh openpyxl; nilainya muncul setelah file dibuka di Excel. Setelah update, minta user membukanya dan cek error.
-- Dashboard/Bulanan/Harian punya filter periode di sel atas (mis. Bulanan B4 = "2026-11"); ubah di Excel, bukan lewat script.
+**PR (GitHub)** — "update/cek PR ku hari ini":
+```bash
+curl -s -X POST $B/sync/github -H 'content-type: application/json' -d '{"since":"2026-11-17"}'   # → found/added/updated
+curl -s "$B/pull-requests?from=2026-11-17&to=2026-11-17&per_page=500"
+```
+Sync juga berjalan otomatis tiap 2 jam (Sen–Jum 08–19). Filter: `project_id`, `result` (approved/changes_requested/commented),
+`author`, `min_round=2` (perlu revisi), `q`. Catatan/durasi manual: `PATCH /pull-requests/{id}`.
+
+**Menjawab pertanyaan**:
+| Pertanyaan | Endpoint |
+|---|---|
+| "tanggal X ngapain" | `GET /timeline?from=X&to=X` |
+| todo yang belum selesai | `GET /follow-ups` (todo terbuka + PR menunggu author) atau `GET /activities?open=true` |
+| cari sesuatu | `GET /search?q=kata+kunci` |
+| angka/ringkasan periode | `GET /stats/summary?period=sprint:13` (`narrative.personal` / `narrative.management`) |
+
+Periode: `period=sprint:current`, `sprint:13`, `month:2026-11`, atau `from=…&to=…`.
+
+**Laporan** — "buatkan laporan sprint 13 (untuk manajemen)":
+```bash
+curl -s "$B/reports/md?period=sprint:13&audience=personal"              # Markdown (tampilkan ke user)
+curl -s -o laporan.xlsx "$B/reports/xlsx?period=sprint:13"               # Excel
+curl -s -o slide.html "$B/reports/slides?period=month:2026-11&audience=management"  # presentasi 1 file
+```
+`audience=management` menyembunyikan rasio langsung approve, rincian author, dan daftar PR per baris.
+Format: `md`, `html` (siap cetak/PDF), `slides`, `xlsx`. Di web: menu **Laporan**. Bila user ingin gaya lain,
+ambil data dari `/stats/summary`, `/timeline`, `/pull-requests` lalu tulis sendiri — jangan mengarang angka.
+
+## Lain-lain
+
+- Sprint 2 mingguan, nomor & tanggal bisa diubah (`PATCH /sprints/{id}`); akhir pekan ikut sprint sebelumnya.
+- Master data: `/projects` (+ pola repo GitHub `/projects/{id}/repos`), `/categories`, `/people`.
+- Sampah: `GET /trash`, pulihkan `POST /activities/{id}/restore` / `POST /decisions/{id}/restore`.
+- Backup database harian 03:00 (`GET /backups`, `POST /backups` untuk backup sekarang).

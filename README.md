@@ -18,10 +18,19 @@ bin/catatanku status
 | `make gen` | regenerasi kode dari `api/openapi.yaml` dan query SQL |
 | `make test` | test Go (butuh database `catatanku_test`) |
 | `bin/catatanku backup` | backup manual (`backup/`, otomatis harian 03:00, simpan 30 hari) |
-| `bin/catatanku import-xlsx <file> --dry-run` | impor tracker Excel lama |
+| `bin/catatanku import-xlsx arsip/work_logs_adi.xlsx --dry-run --force` | cocokkan ulang dengan tracker Excel lama (arsip) |
 | `bin/catatanku uninstall` | lepas layanan launchd (data tidak disentuh) |
 
 Log layanan: `~/Library/Logs/catatanku.log`.
+
+## Fitur singkat
+
+- Catat cepat ⌘K, cari ⌘/; dashboard, timeline, review PR (sync GitHub tiap 2 jam), keputusan teknis, todo.
+- **Laporan** sprint/bulan, versi pribadi & manajemen: Markdown, cetak/PDF, Excel, presentasi HTML satu file
+  (`GET /api/v1/reports/{md|html|slides|xlsx}?period=sprint:13&audience=management`).
+- **Pengingat sore** (default 16:30, hari kerja) bila hari itu belum ada catatan selain review PR. Notifikasi yang bisa
+  diklik memakai `terminal-notifier` (izinkan di System Settings → Notifications); tanpa izin memakai notifikasi biasa.
+- Excel lama ada di `arsip/` dan tidak dipakai lagi. Claude/AI lain mencatat lewat API (lihat `AGENTS.md`).
 
 ## Aturan
 

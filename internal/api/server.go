@@ -25,6 +25,7 @@ type Server struct {
 	Backups *backup.Service
 	Sync    *prsync.Service
 	Loc     *time.Location
+	AppURL  string // mis. http://127.0.0.1:7777, untuk tautan di notifikasi
 }
 
 var _ StrictServerInterface = (*Server)(nil)
