@@ -121,6 +121,10 @@ export function PrQueuePanel() {
 function Row({ it }: { it: PrQueueItem }) {
   const { openPr } = useCapture()
   const age = ago(it.since)
+  // Satu project bisa punya beberapa repo (mis. Wawawa: bridge & bridge-web) — repo selalu ditampilkan,
+  // project hanya bila namanya berbeda dari repo.
+  const repoName = it.repo.split('/')[1] ?? it.repo
+  const project = it.project_name && it.project_name.toLowerCase() !== repoName.toLowerCase() ? it.project_name : null
   const dot = it.kind === 'review' ? 'bg-accent' : it.kind === 'updated' ? 'bg-accent2' : 'bg-warn'
   let detail: string
   if (it.kind === 'review') detail = `menunggu ${age}`
@@ -136,7 +140,8 @@ function Row({ it }: { it: PrQueueItem }) {
           <ExternalLink className="h-3 w-3 shrink-0 text-faint opacity-0 group-hover:opacity-100" />
         </span>
         <span className="mt-0.5 block text-xs text-faint sm:truncate">
-          {it.project_name ?? it.repo.split('/')[1]} #{it.number} · {it.author_login ?? 'author'} ·{' '}
+          <span className="font-medium text-muted" title={it.repo}>{repoName}#{it.number}</span>
+          {project && <> · {project}</>} · {it.author_login ?? 'author'} ·{' '}
           <span className="text-ok">+{it.additions}</span> <span className="text-bad">−{it.deletions}</span> · {it.changed_files} file ·{' '}
           <span className={it.kind === 'review' && Date.now() - Date.parse(it.since) > 86_400_000 ? 'text-warn' : ''}>{detail}</span>
         </span>
