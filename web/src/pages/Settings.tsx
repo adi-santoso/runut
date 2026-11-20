@@ -4,6 +4,7 @@ import { Archive, Pencil, Plus, X } from 'lucide-react'
 import { api, unwrap, type Category, type Person, type Project, type Sprint } from '@/api/client'
 import { useApiMutation, useSprints } from '@/api/hooks'
 import { Dot } from '@/components/badges'
+import { Segmented } from '@/components/Segmented'
 import { Button, Dialog, ErrorText, Field, inputCls } from '@/components/ui'
 import { formatRange } from '@/lib'
 import { useParam } from '@/period'
@@ -25,19 +26,22 @@ export function Settings() {
         <h1 className="text-2xl font-semibold tracking-tight">Pengaturan</h1>
         <p className="text-sm text-muted">Master data yang dipakai di semua catatan dan laporan.</p>
       </header>
-      <div className="flex gap-1 border-b border-line" role="tablist">
-        {tabs.map((t) => (
-          <button key={t.key} role="tab" aria-selected={cur === t.key} onClick={() => setTab(t.key === 'sprint' ? null : t.key)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${cur === t.key ? 'border-accent font-medium text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
-            {t.label}
-          </button>
-        ))}
+      <Segmented
+        variant="underline"
+        className="flex gap-1 overflow-x-auto border-b border-line"
+        indicatorClassName="bg-accent"
+        items={tabs.map((t) => ({ value: t.key, label: t.label }))}
+        value={cur}
+        onChange={(k) => setTab(k === 'sprint' ? null : k)}
+        itemClassName={(on) => `shrink-0 px-3 py-2 text-sm ${on ? 'font-medium text-ink' : 'text-muted hover:text-ink'}`}
+      />
+      <div key={cur} className="animate-enter">
+        {cur === 'sprint' && <SprintTab />}
+        {cur === 'project' && <ProjectTab />}
+        {cur === 'kategori' && <CategoryTab />}
+        {cur === 'orang' && <PeopleTab />}
+        {cur === 'pengingat' && <ReminderTab />}
       </div>
-      {cur === 'sprint' && <SprintTab />}
-      {cur === 'project' && <ProjectTab />}
-      {cur === 'kategori' && <CategoryTab />}
-      {cur === 'orang' && <PeopleTab />}
-      {cur === 'pengingat' && <ReminderTab />}
     </div>
   )
 }

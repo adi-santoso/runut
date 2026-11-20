@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 /** Gaya isian tanpa lebar — pakai bila butuh lebar khusus (w-auto, w-64, …). */
@@ -50,32 +50,72 @@ export function Dialog({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  // Event `close` bawaan juga terpicu saat kita sendiri menutup dialog (open → false), mis. saat pindah dari
+  // catat cepat ke form lengkap. Teruskan ke onClose hanya bila dialog masih seharusnya terbuka (Esc dari user),
+  // supaya tidak ikut menutup dialog berikutnya.
+  const openRef = useRef(open)
+  openRef.current = open
+  // Selama animasi tutup, isi terakhir tetap ditampilkan (props pemanggil biasanya sudah kosong saat itu).
+  const last = useRef({ title, children })
+  if (open) last.current = { title, children }
+  const [holding, setHolding] = useState(open)
+  // Setiap kali dibuka ulang, isi dipasang baru (state form bersih) walau animasi tutup sebelumnya belum selesai.
+  const wasOpen = useRef(open)
+  const generation = useRef(0)
+  if (open && !wasOpen.current) generation.current++
+  wasOpen.current = open
   useEffect(() => {
     const d = ref.current
     if (!d) return
     if (open && !d.open) {
+      setHolding(true)
       d.showModal()
       // showModal memfokuskan tombol tutup; pindahkan ke isian pertama.
       d.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus()
     }
-    if (!open && d.open) d.close()
+    if (open) d.classList.remove('closing')
+    if (!open && d.open) {
+      // Animasi keluar dulu, baru ditutup (tutup paksa setelah 300 ms bila animationend tidak datang).
+      d.classList.add('closing')
+      const finish = () => {
+        d.removeEventListener('animationend', onEnd)
+        clearTimeout(t)
+        d.classList.remove('closing')
+        if (!openRef.current && d.open) d.close()
+        setHolding(false)
+      }
+      const onEnd = (e: AnimationEvent) => e.target === d && finish()
+      d.addEventListener('animationend', onEnd)
+      const t = setTimeout(finish, 300)
+      return () => {
+        d.removeEventListener('animationend', onEnd)
+        clearTimeout(t)
+      }
+    }
+    if (!open) setHolding(false)
   }, [open])
+  const shown = open ? { title, children } : last.current
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={() => openRef.current && onClose()}
+      // Esc: biarkan pemanggil menutup lewat state supaya animasi keluar ikut berjalan.
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
       onClick={(e) => e.target === ref.current && onClose()}
-      className={`card m-auto w-[calc(100%-2rem)] p-0 text-ink backdrop:bg-black/40 backdrop:backdrop-blur-sm ${wide ? 'max-w-2xl' : 'max-w-lg'}`}
+      className={`modal card m-auto w-[calc(100%-2rem)] p-0 text-ink ${wide ? 'max-w-2xl' : 'max-w-lg'}`}
     >
-      {open && (
-        <div className="p-5">
+      {(open || holding) && (
+        <div key={generation.current} className="p-5">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold">{title}</h2>
+            <h2 className="text-base font-semibold">{shown.title}</h2>
             <button onClick={onClose} className="rounded-md p-1 text-faint hover:bg-sunken hover:text-ink" aria-label="Tutup">
               <X className="h-4 w-4" />
             </button>
           </div>
-          {children}
+          {shown.children}
         </div>
       )}
     </dialog>

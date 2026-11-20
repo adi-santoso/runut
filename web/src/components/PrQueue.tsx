@@ -3,6 +3,7 @@ import { ExternalLink, GitPullRequest, NotebookText, RefreshCw } from 'lucide-re
 import type { PrQueueItem } from '@/api/client'
 import { usePrQueue, useRefreshPrQueue } from '@/api/hooks'
 import { useCapture } from '@/components/capture'
+import { Segmented } from '@/components/Segmented'
 import { ago } from '@/lib'
 
 type Kind = PrQueueItem['kind']
@@ -90,19 +91,26 @@ export function PrQueuePanel() {
         </div>
       </div>
 
-      <div className="mt-3 flex gap-1 overflow-x-auto border-b border-line text-sm" role="tablist">
-        {TABS.map((t) => {
+      <Segmented
+        variant="underline"
+        className="mt-3 flex gap-1 overflow-x-auto border-b border-line text-sm"
+        indicatorClassName="bg-accent"
+        items={TABS.map((t) => {
           const n = byKind(t.kind).length
-          const on = active === t.kind
-          return (
-            <button key={t.kind} role="tab" aria-selected={on} onClick={() => setTab(t.kind)}
-              className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2 ${on ? 'border-accent font-medium text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
-              {t.label}
-              <span className={`rounded-full px-1.5 text-[11px] ${n > 0 && t.kind !== 'waiting_author' ? 'bg-accent text-accent-ink' : 'bg-sunken text-muted'}`}>{n}</span>
-            </button>
-          )
+          return {
+            value: t.kind,
+            label: (
+              <>
+                {t.label}
+                <span className={`rounded-full px-1.5 text-[11px] ${n > 0 && t.kind !== 'waiting_author' ? 'bg-accent text-accent-ink' : 'bg-sunken text-muted'}`}>{n}</span>
+              </>
+            ),
+          }
         })}
-      </div>
+        value={active}
+        onChange={setTab}
+        itemClassName={(on) => `flex shrink-0 items-center gap-1.5 px-2.5 py-2 ${on ? 'font-medium text-ink' : 'text-muted hover:text-ink'}`}
+      />
 
       {error && <p className="mt-3 rounded-lg bg-bad/10 px-3 py-2 text-xs text-bad">Gagal mengambil dari GitHub: {error}</p>}
       {queue.isLoading ? (
@@ -110,7 +118,7 @@ export function PrQueuePanel() {
       ) : list.length === 0 ? (
         <p className="py-6 text-center text-sm text-faint">{refreshedAt || refresh.isPending ? TABS.find((t) => t.kind === active)!.empty : 'Belum pernah diambil dari GitHub.'}</p>
       ) : (
-        <ul className="mt-1 divide-y divide-line">
+        <ul key={active} className="mt-1 animate-enter divide-y divide-line">
           {list.map((it) => <Row key={`${it.repo}#${it.number}`} it={it} />)}
         </ul>
       )}

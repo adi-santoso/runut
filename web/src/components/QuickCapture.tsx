@@ -6,6 +6,7 @@ import { useQuick } from '@/api/hooks'
 import { formatDay, formatMinutes } from '@/lib'
 import { Button, Dialog, ErrorText, statusLabel } from './ui'
 import { SearchPanel } from './SearchPanel'
+import { Segmented } from './Segmented'
 
 export type PaletteMode = 'catat' | 'cari'
 
@@ -58,21 +59,26 @@ export function QuickCapture({
   }
 
   const tabs = (
-    <div className="mb-3 inline-flex rounded-lg border border-line bg-sunken/60 p-0.5 text-xs" role="tablist">
-      {(['catat', 'cari'] as const).map((m) => (
-        <button key={m} role="tab" aria-selected={mode === m} onClick={() => onMode(m)}
-          className={`rounded-md px-3 py-1 ${mode === m ? 'bg-surface font-medium text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>
-          {m === 'catat' ? 'Catat' : 'Cari'} <kbd className="ml-1 text-[10px] text-faint">⌘{m === 'catat' ? 'K' : '/'}</kbd>
-        </button>
-      ))}
-    </div>
+    <Segmented
+      className="mb-3 inline-flex rounded-lg border border-line bg-sunken/60 p-0.5 text-xs"
+      indicatorClassName="bg-surface shadow-sm"
+      items={(['catat', 'cari'] as const).map((m) => ({
+        value: m,
+        label: <>{m === 'catat' ? 'Catat' : 'Cari'} <kbd className="ml-1 text-[10px] text-faint">⌘{m === 'catat' ? 'K' : '/'}</kbd></>,
+      }))}
+      value={mode}
+      onChange={onMode}
+      itemClassName={(on) => `rounded-md px-3 py-1 ${on ? 'font-medium text-ink' : 'text-muted hover:text-ink'}`}
+    />
   )
 
   if (mode === 'cari') {
     return (
       <Dialog open={open} onClose={onClose} title="Cari" wide>
         {tabs}
-        <SearchPanel key={String(open)} onOpen={onOpenResult} />
+        <div key="cari" className="animate-enter">
+          <SearchPanel key={String(open)} onOpen={onOpenResult} />
+        </div>
       </Dialog>
     )
   }
@@ -80,6 +86,7 @@ export function QuickCapture({
   return (
     <Dialog open={open} onClose={onClose} title="Catat cepat" wide>
       {tabs}
+      <div key="catat" className="animate-enter">
       <input
         autoFocus
         value={text}
@@ -94,7 +101,7 @@ export function QuickCapture({
       </p>
 
       {p && (
-        <div className="mt-4 space-y-3 rounded-xl border border-line p-3.5 text-sm">
+        <div className="mt-4 animate-fade space-y-3 rounded-xl border border-line p-3.5 text-sm">
           <div className="font-medium">{p.input.title || <span className="text-faint">(judul kosong)</span>}</div>
           <div className="flex flex-wrap gap-1.5 text-xs">
             <Chip>{formatDay(p.input.date)}</Chip>
@@ -126,6 +133,7 @@ export function QuickCapture({
         <Button variant="primary" disabled={blocked || quick.isPending} onClick={submit}>
           Simpan <CornerDownLeft className="h-4 w-4" />
         </Button>
+      </div>
       </div>
     </Dialog>
   )

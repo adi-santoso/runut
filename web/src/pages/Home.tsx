@@ -7,9 +7,11 @@ import { useFollowUps, useSync } from '@/api/hooks'
 import { Dot } from '@/components/badges'
 import { useCapture } from '@/components/capture'
 import { PrQueuePanel } from '@/components/PrQueue'
+import { Segmented } from '@/components/Segmented'
+import { CountUp, useCountUp } from '@/components/CountUp'
 import { DayBlock } from '@/components/TimelineDays'
 import { Button } from '@/components/ui'
-import { boldParts, formatDay, formatMinutes, formatNumber, stripBold, todayISO } from '@/lib'
+import { boldParts, formatDay, formatMinutes, stripBold, todayISO } from '@/lib'
 import { PeriodPicker, ProjectFilter, useParam, usePeriod } from '@/period'
 
 export function Home() {
@@ -136,20 +138,20 @@ function Narrative({ s }: { s: StatsSummary }) {
           <Sparkles className="h-4 w-4" /> Ringkasan {s.period.kind === 'sprint' ? 'sprint' : s.period.kind === 'month' ? 'bulan' : 'periode'}
         </div>
         <div className="flex items-center gap-1.5 text-xs">
-          <div className="inline-flex rounded-lg border border-line bg-sunken/60 p-0.5" role="tablist">
-            {(['personal', 'management'] as const).map((m) => (
-              <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-                className={`rounded-md px-2.5 py-1 ${mode === m ? 'bg-surface font-medium text-ink shadow-sm' : 'text-muted'}`}>
-                {m === 'personal' ? 'Pribadi' : 'Manajemen'}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            className="inline-flex rounded-lg border border-line bg-sunken/60 p-0.5"
+            indicatorClassName="bg-surface shadow-sm"
+            items={[{ value: 'personal' as const, label: 'Pribadi' }, { value: 'management' as const, label: 'Manajemen' }]}
+            value={mode}
+            onChange={setMode}
+            itemClassName={(on) => `rounded-md px-2.5 py-1 ${on ? 'font-medium text-ink' : 'text-muted hover:text-ink'}`}
+          />
           <button onClick={copy} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-muted hover:text-ink">
             {copied ? <><Check className="h-3.5 w-3.5 text-ok" /> Tersalin</> : <><Copy className="h-3.5 w-3.5" /> Salin</>}
           </button>
         </div>
       </div>
-      <p className="mt-3 max-w-4xl text-[17px] leading-relaxed sm:text-lg">
+      <p key={text} className="mt-3 max-w-4xl animate-fade text-[17px] leading-relaxed sm:text-lg">
         {boldParts(text).map((part, i) => {
           if (!part.bold) return <span key={i}>{part.text}</span>
           const cls = first ? 'font-semibold text-accent' : 'font-semibold'
@@ -165,6 +167,7 @@ function Kpis({ s }: { s: StatsSummary }) {
   const pr = s.pull_requests
   const prev = s.previous
   const pct = pr.total ? Math.round((pr.approved_direct / pr.total) * 100) : 0
+  const ring = useCountUp(pct)
   let delta: React.ReactNode = null
   if (prev && prev.pull_requests > 0 && !s.period.running) {
     const d = Math.round(((pr.total - prev.pull_requests) / prev.pull_requests) * 100)
@@ -181,9 +184,9 @@ function Kpis({ s }: { s: StatsSummary }) {
         <div className="mt-2 flex items-center gap-3">
           <svg viewBox="0 0 36 36" className="h-11 w-11 -rotate-90" aria-hidden>
             <circle cx="18" cy="18" r="15.915" fill="none" stroke="rgb(var(--sunken))" strokeWidth="4" />
-            {pr.total > 0 && <circle cx="18" cy="18" r="15.915" fill="none" stroke="rgb(var(--accent))" strokeWidth="4" strokeDasharray={`${pct} ${100 - pct}`} strokeLinecap="round" />}
+            {pr.total > 0 && <circle cx="18" cy="18" r="15.915" fill="none" stroke="rgb(var(--accent))" strokeWidth="4" strokeDasharray={`${ring} ${100 - ring}`} strokeLinecap="round" />}
           </svg>
-          <span className="text-3xl font-semibold tabular-nums">{pct}%</span>
+          <span className="text-3xl font-semibold tabular-nums">{Math.round(ring)}%</span>
         </div>
         <div className="mt-1 text-xs text-faint">{pr.approved_direct} dari {pr.total} PR · <span title="Hanya di ringkasan & laporan pribadi">🔒 pribadi</span></div>
       </div>
@@ -201,7 +204,7 @@ function Kpi({ label, value, sub, extra, className = '' }: { label: string; valu
     <div className={`card p-4 ${className}`}>
       <div className="text-xs font-medium text-muted">{label}</div>
       <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-3xl font-semibold tabular-nums">{formatNumber(value)}</span>
+        <span className="text-3xl font-semibold tabular-nums"><CountUp value={value} /></span>
         {extra}
       </div>
       <div className="mt-1 truncate text-xs text-faint" title={sub}>{sub}</div>
@@ -253,9 +256,9 @@ function DailyChart({ s }: { s: StatsSummary }) {
                     {d.pull_requests} PR{other ? ` + ${other}` : ''}
                   </span>
                 )}
-                {other > 0 && <span className="w-full rounded-t-[3px] bg-accent2 group-hover:opacity-80" style={{ height: `${(other / top) * 100}%` }} />}
+                {other > 0 && <span className="w-full rounded-t-[3px] bg-accent2 bar-y group-hover:opacity-80" style={{ height: `${(other / top) * 100}%` }} />}
                 {d.pull_requests > 0 && (
-                  <span className={`w-full bg-accent group-hover:opacity-80 ${other ? '' : 'rounded-t-[3px]'}`} style={{ height: `${(d.pull_requests / top) * 100}%` }} />
+                  <span className={`bar-y w-full bg-accent group-hover:opacity-80 ${other ? '' : 'rounded-t-[3px]'}`} style={{ height: `${(d.pull_requests / top) * 100}%` }} />
                 )}
                 {future && <span className="h-0.5 w-full rounded bg-line" />}
               </button>
@@ -294,7 +297,7 @@ function ProjectBars({ s }: { s: StatsSummary }) {
           <li key={p.name}>
             <div className="flex justify-between text-[13px]"><span className="truncate">{p.name}</span><span className="tabular-nums text-muted">{p.pull_requests}</span></div>
             <div className="mt-1.5 h-2 rounded-full bg-sunken">
-              <div className="h-2 rounded-full bg-accent" style={{ width: `${(p.pull_requests / max) * 100}%`, opacity: Math.max(0.35, 1 - i * 0.1) }} />
+              <div className="bar-x h-2 rounded-full bg-accent" style={{ width: `${(p.pull_requests / max) * 100}%`, opacity: Math.max(0.35, 1 - i * 0.1) }} />
             </div>
           </li>
         ))}
@@ -379,7 +382,7 @@ function CategoryBar({ s }: { s: StatsSummary }) {
         <>
           <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-sunken">
             {cats.map((c) => (
-              <div key={c.category_id} className={c.color ? '' : 'bg-faint'} style={{ width: `${(c.activities / total) * 100}%`, background: c.color ?? undefined }} title={`${c.name} ${c.activities}`} />
+              <div key={c.category_id} className={`bar-x ${c.color ? '' : 'bg-faint'}`} style={{ width: `${(c.activities / total) * 100}%`, background: c.color ?? undefined }} title={`${c.name} ${c.activities}`} />
             ))}
           </div>
           <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">

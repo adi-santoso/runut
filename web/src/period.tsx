@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMeta, useSprints } from '@/api/hooks'
 import { addDays, formatMonth, formatRange, shiftMonth, todayISO } from '@/lib'
 import { inputBase } from '@/components/ui'
+import { Segmented } from '@/components/Segmented'
 
 export type PeriodValue =
   | { kind: 'sprint'; number: number }
@@ -71,7 +72,7 @@ export function useParam(name: string): [string | null, (v: string | null) => vo
 }
 
 const seg = (on: boolean) =>
-  `rounded-md px-2.5 py-1 ${on ? 'bg-sunken font-medium text-ink' : 'text-muted hover:text-ink'}`
+  `rounded-md px-2.5 py-1 ${on ? 'font-medium text-ink' : 'text-muted hover:text-ink'}`
 const navBtn =
   'grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted hover:text-ink disabled:opacity-40'
 
@@ -119,13 +120,18 @@ export function PeriodPicker({ value, onChange, badge }: { value: PeriodValue | 
 
   return (
     <div>
-      <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-xs" role="tablist" aria-label="Jenis periode">
-        {(['sprint', 'month', 'custom'] as const).map((k) => (
-          <button key={k} role="tab" aria-selected={value?.kind === k} className={seg(value?.kind === k)} onClick={() => switchKind(k)}>
-            {k === 'sprint' ? 'Sprint' : k === 'month' ? 'Bulan' : 'Kustom'}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Jenis periode"
+        className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-xs"
+        items={[
+          { value: 'sprint', label: 'Sprint' },
+          { value: 'month', label: 'Bulan' },
+          { value: 'custom', label: 'Kustom' },
+        ]}
+        value={value?.kind}
+        onChange={switchKind}
+        itemClassName={seg}
+      />
       <div className="mt-3 flex items-center gap-3">
         <button className={navBtn} disabled={!prev} onClick={() => prev && onChange(prev)} aria-label="Periode sebelumnya">
           <ChevronLeft className="h-4 w-4" />
@@ -139,7 +145,7 @@ export function PeriodPicker({ value, onChange, badge }: { value: PeriodValue | 
               onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} aria-label="Sampai tanggal" />
           </div>
         ) : (
-          <div className="min-w-0">
+          <div key={title} className="min-w-0 animate-enter">
             <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
               {title}
               {badge}

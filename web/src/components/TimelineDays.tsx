@@ -1,8 +1,10 @@
+import { useId, useState } from 'react'
 import { ChevronDown, GitPullRequest, Lightbulb } from 'lucide-react'
 import type { PullRequest, TimelineDay } from '@/api/client'
 import { formatLong, formatDay } from '@/lib'
 import { ActivityList } from './ActivityList'
 import { ResultBadge } from './badges'
+import { Collapse } from './Collapse'
 import { useCapture } from './capture'
 import { decisionStatusLabel } from './DecisionForm'
 
@@ -46,20 +48,24 @@ function DecisionRow({ d }: { d: TimelineDay['decisions'][number] }) {
 }
 
 export function PrGroup({ prs, open, limit }: { prs: PullRequest[]; open?: boolean; limit?: number }) {
+  const [expanded, setExpanded] = useState(!!open)
+  const panelId = useId()
   const { openPr } = useCapture()
   const byProject = new Map<string, number>()
   for (const p of prs) byProject.set(p.project_name ?? 'Tanpa project', (byProject.get(p.project_name ?? 'Tanpa project') ?? 0) + 1)
   const summary = [...byProject.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')
   const shown = limit ? prs.slice(0, limit) : prs
   return (
-    <details className="group rounded-lg border border-line bg-sunken/40 px-3 py-2.5" open={open}>
-      <summary className="flex cursor-pointer list-none items-center gap-3 text-sm [&::-webkit-details-marker]:hidden">
+    <div className="rounded-lg border border-line bg-sunken/40 px-3 py-2.5">
+      <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded((v) => !v)}
+        className="flex w-full cursor-pointer items-center gap-3 text-left text-sm">
         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-accent/10 text-accent"><GitPullRequest className="h-3.5 w-3.5" /></span>
         <span className="min-w-0 flex-1">
           <b className="font-medium">Review {prs.length} PR</b> <span className="text-muted">· {summary}</span>
         </span>
-        <ChevronDown className="h-4 w-4 shrink-0 text-faint transition group-open:rotate-180" />
-      </summary>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-faint transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+      </button>
+      <Collapse open={expanded} id={panelId}>
       <ul className="mt-2.5 divide-y divide-line border-t border-line text-[13px]">
         {shown.map((p) => (
           <li key={p.id}>
@@ -73,6 +79,7 @@ export function PrGroup({ prs, open, limit }: { prs: PullRequest[]; open?: boole
         ))}
         {limit && prs.length > limit && <li className="py-2 text-xs text-faint">+ {prs.length - limit} PR lainnya</li>}
       </ul>
-    </details>
+      </Collapse>
+    </div>
   )
 }

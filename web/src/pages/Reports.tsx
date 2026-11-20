@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Check, ClipboardCopy, Download, FileSpreadsheet, Presentation, Printer } from 'lucide-react'
 import { Button, ErrorText } from '@/components/ui'
 import { PeriodPicker, ProjectFilter, useParam, usePeriod } from '@/period'
+import { Segmented } from '@/components/Segmented'
 
 /** Laporan dibuat di backend (sama dengan yang diminta Claude lewat API); halaman ini pratinjau + ekspor. */
 export function Reports() {
@@ -45,17 +46,14 @@ export function Reports() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ProjectFilter value={project} onChange={setProject} />
-          <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-sm" role="tablist" aria-label="Versi laporan">
-            {(['pribadi', 'manajemen'] as const).map((v) => {
-              const on = (aud ?? 'pribadi') === v
-              return (
-                <button key={v} role="tab" aria-selected={on} onClick={() => setAud(v === 'pribadi' ? null : v)}
-                  className={`rounded-md px-3 py-1.5 ${on ? 'bg-sunken font-medium text-ink' : 'text-muted hover:text-ink'}`}>
-                  {v === 'pribadi' ? 'Pribadi' : 'Manajemen'}
-                </button>
-              )
-            })}
-          </div>
+          <Segmented
+            label="Versi laporan"
+            className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-sm"
+            items={[{ value: 'pribadi' as const, label: 'Pribadi' }, { value: 'manajemen' as const, label: 'Manajemen' }]}
+            value={aud === 'manajemen' ? 'manajemen' : 'pribadi'}
+            onChange={(v) => setAud(v === 'pribadi' ? null : v)}
+            itemClassName={(on) => `rounded-md px-3 py-1.5 ${on ? 'font-medium text-ink' : 'text-muted hover:text-ink'}`}
+          />
         </div>
       </header>
 
@@ -75,7 +73,9 @@ export function Reports() {
       <ErrorText error={error} />
 
       {period.value && (
-        <iframe ref={frame} key={url('html')} src={url('html')} title="Pratinjau laporan" className="h-[75vh] w-full rounded-[18px] border border-line bg-surface" />
+        <iframe ref={frame} key={url('html')} src={url('html')} title="Pratinjau laporan"
+          onLoad={(e) => e.currentTarget.classList.remove('opacity-0')}
+          className="h-[75vh] w-full rounded-[18px] border border-line bg-surface opacity-0 transition-opacity duration-300" />
       )}
     </div>
   )

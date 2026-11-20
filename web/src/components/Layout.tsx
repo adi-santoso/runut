@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { NavLink, Outlet } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -9,6 +10,7 @@ import { useFollowUps, usePrQueue } from '@/api/hooks'
 import { queueActionCount } from '@/components/PrQueue'
 import { useCapture } from './capture'
 import { SyncStatus } from './SyncStatus'
+import { Segmented } from './Segmented'
 import { setTheme, type ThemeChoice } from '@/lib'
 
 const nav = [
@@ -71,7 +73,7 @@ export function Layout() {
             const Icon = n.icon
             const count = 'badge' in n ? badges[n.badge] : 0
             return (
-              <NavLink key={n.to} to={n.to} end={n.to === '/'} className={navCls}>
+              <NavLink viewTransition key={n.to} to={n.to} end={n.to === '/'} className={navCls}>
                 <Icon className="h-4 w-4" />
                 <span className="flex-1">{n.label}</span>
                 {count > 0 && <span className="rounded-full bg-sunken px-1.5 text-[11px] text-muted">{count}</span>}
@@ -79,11 +81,11 @@ export function Layout() {
             )
           })}
           <div className="px-2.5 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-faint">Pengaturan</div>
-          <NavLink to="/pengaturan" className={navCls}>
+          <NavLink viewTransition to="/pengaturan" className={navCls}>
             <Settings className="h-4 w-4" />
             Sprint, project &amp; orang
           </NavLink>
-          <NavLink to="/sampah" className={navCls}>
+          <NavLink viewTransition to="/sampah" className={navCls}>
             <Trash2 className="h-4 w-4" />
             Sampah
           </NavLink>
@@ -103,14 +105,16 @@ export function Layout() {
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <nav className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-line px-4 pb-2 text-sm lg:hidden" aria-label="Menu">
           {[...nav, { to: '/pengaturan', label: 'Pengaturan' }, { to: '/sampah', label: 'Sampah' }].map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'}
+            <NavLink viewTransition key={n.to} to={n.to} end={n.to === '/'}
               className={({ isActive }) => `shrink-0 rounded-lg px-2.5 py-1.5 ${isActive ? 'bg-accent/10 font-medium text-accent' : 'text-muted'}`}>
               {n.label}
             </NavLink>
           ))}
           <button onClick={() => openQuick('cari')} className="ml-auto shrink-0 rounded-lg px-2.5 py-1.5 text-muted" aria-label="Cari"><Search className="h-4 w-4" /></button>
         </nav>
-        <Outlet />
+        <div className="page-vt">
+          <Outlet />
+        </div>
       </main>
       <button
         onClick={() => openQuick('catat')}
@@ -123,30 +127,65 @@ export function Layout() {
   )
 }
 
+let themeVtId = 0
+
 function ThemeSwitch() {
   const [theme, setThemeState] = useState<ThemeChoice>(
     () => (document.documentElement.dataset.theme as ThemeChoice) || 'system',
   )
-  useEffect(() => setTheme(theme), [theme])
+  const ref = useRef<HTMLDivElement>(null)
   const opts: { v: ThemeChoice; icon: typeof Sun; label: string }[] = [
     { v: 'system', icon: Monitor, label: 'Ikuti sistem' },
     { v: 'light', icon: Sun, label: 'Luminous (terang)' },
     { v: 'dark', icon: Moon, label: 'Aurora (gelap)' },
   ]
+  const choose = (v: ThemeChoice) => {
+    if (v === theme) return
+    let guard = 0
+    const apply = () => {
+      clearTimeout(guard)
+      flushSync(() => setThemeState(v))
+      setTheme(v)
+    }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!document.startViewTransition || reduce) return apply()
+    // Tema baru menyebar melingkar dari tombol yang diklik.
+    const btn = ref.current?.querySelector<HTMLElement>(`[data-theme-opt="${v}"]`)?.getBoundingClientRect()
+    const x = btn ? btn.left + btn.width / 2 : 0
+    const y = btn ? btn.top + btn.height / 2 : window.innerHeight
+    const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+    const root = document.documentElement
+    root.classList.add('theme-vt')
+    const vt = document.startViewTransition(apply)
+    // Bila browser tidak sedang menggambar (tab/jendela tersembunyi), transisi tertahan: langsung ganti saja.
+    guard = window.setTimeout(() => vt.skipTransition(), 400)
+    vt.ready
+      .then(() =>
+        root.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+          { duration: 480, easing: 'cubic-bezier(.2, 0, 0, 1)', pseudoElement: '::view-transition-new(root)' },
+        ),
+      )
+      .catch(() => {})
+    const id = ++themeVtId
+    vt.finished.finally(() => id === themeVtId && root.classList.remove('theme-vt'))
+  }
   return (
-    <div className="flex rounded-lg border border-line bg-surface p-0.5" role="radiogroup" aria-label="Tema">
-      {opts.map(({ v, icon: Icon, label }) => (
-        <button
-          key={v}
-          role="radio"
-          aria-checked={theme === v}
-          title={label}
-          onClick={() => setThemeState(v)}
-          className={`flex flex-1 justify-center rounded-md py-1.5 ${theme === v ? 'bg-sunken text-ink' : 'text-faint hover:text-ink'}`}
-        >
-          <Icon className="h-4 w-4" />
-        </button>
-      ))}
+    <div ref={ref}>
+      <Segmented
+        role="radio"
+        label="Tema"
+        className="flex rounded-lg border border-line bg-surface p-0.5"
+        items={opts.map(({ v, icon: Icon, label }) => ({
+          value: v,
+          title: label,
+          label: <Icon className="h-4 w-4" data-theme-opt={v} />,
+          className: 'flex-1',
+        }))}
+        value={theme}
+        onChange={choose}
+        itemClassName={(on) => `flex justify-center rounded-md py-1.5 ${on ? 'text-ink' : 'text-faint hover:text-ink'}`}
+      />
     </div>
   )
 }
