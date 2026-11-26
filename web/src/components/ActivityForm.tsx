@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
+import { ProgressEditor } from './ProgressEditor'
 import type { Activity, ActivityInput } from '@/api/client'
 import { useMeta, useSaveActivity } from '@/api/hooks'
 import { todayISO } from '@/lib'
@@ -17,6 +18,7 @@ type Form = {
   status: NonNullable<ActivityInput['status']>
   priority: string
   deadline: string
+  end_date: string
   links: { url: string; label: string }[]
   person_ids: number[]
 }
@@ -35,6 +37,7 @@ function toForm(src?: Partial<ActivityInput> | Activity): Form {
     status: a.status ?? 'done',
     priority: a.priority ?? '',
     deadline: a.deadline ?? '',
+    end_date: a.end_date ?? '',
     links: (a.links ?? []).map((l) => ({ url: l.url, label: l.label ?? '' })),
     person_ids: a.people?.map((p) => p.id) ?? a.person_ids ?? [],
   }
@@ -80,6 +83,7 @@ export function ActivityForm({
       duration_min: f.duration_min ? Number(f.duration_min) : undefined,
       priority: (f.priority || undefined) as ActivityInput['priority'],
       deadline: f.status !== 'done' && f.deadline ? f.deadline : undefined,
+      end_date: f.end_date && f.end_date > f.date ? f.end_date : undefined,
       links: f.links.filter((l) => l.url.trim()).map((l) => ({ url: l.url.trim(), label: l.label || undefined })),
       person_ids: f.person_ids,
       source: 'web',
@@ -93,9 +97,12 @@ export function ActivityForm({
         <Field label="Kegiatan">
           <input className={inputCls} required value={f.title} onChange={(e) => set('title', e.target.value)} autoFocus />
         </Field>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.3fr_1.3fr_1fr_1fr_1fr]">
           <Field label="Tanggal">
             <input type="date" className={inputCls} required value={f.date} onChange={(e) => set('date', e.target.value)} />
+          </Field>
+          <Field label="Sampai tanggal" hint="bila beberapa hari">
+            <input type="date" className={inputCls} min={f.date} value={f.end_date} onChange={(e) => set('end_date', e.target.value)} />
           </Field>
           <Field label="Mulai">
             <input type="time" className={inputCls} value={f.start_time} onChange={(e) => set('start_time', e.target.value)} />
@@ -143,6 +150,7 @@ export function ActivityForm({
         <Field label="Catatan">
           <textarea rows={3} className={inputCls} value={f.notes} onChange={(e) => set('notes', e.target.value)} />
         </Field>
+        {editing && <ProgressEditor activity={editing} onUpdated={(a) => f.status === 'todo' && set('status', a.status)} />}
         <PeoplePicker value={f.person_ids} onChange={(v) => set('person_ids', v)} />
         <LinksEditor value={f.links} onChange={(v) => set('links', v)} />
         <ErrorText error={save.error} />

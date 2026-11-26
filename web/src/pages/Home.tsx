@@ -11,7 +11,7 @@ import { Segmented } from '@/components/Segmented'
 import { CountUp, useCountUp } from '@/components/CountUp'
 import { DayBlock } from '@/components/TimelineDays'
 import { Button } from '@/components/ui'
-import { boldParts, formatDay, formatMinutes, stripBold, todayISO } from '@/lib'
+import { boldParts, formatDay, formatMinutes, spanText, stripBold, todayISO } from '@/lib'
 import { PeriodPicker, ProjectFilter, useParam, usePeriod } from '@/period'
 
 export function Home() {
@@ -354,7 +354,7 @@ function FollowUps() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{a.title}</span>
                   <span className={`block text-xs ${late ? 'text-bad' : 'text-faint'}`}>
-                    Todo{a.deadline ? ` · deadline ${formatDay(a.deadline)}${late ? ' (lewat)' : ''}` : ''}{a.project_name ? ` · ${a.project_name}` : ''}
+                    {spanText(a) ? `Todo · ${spanText(a)}` : 'Todo'}{a.deadline ? ` · deadline ${formatDay(a.deadline)}${late ? ' (lewat)' : ''}` : ''}{a.project_name ? ` · ${a.project_name}` : ''}
                   </span>
                 </span>
               </button>

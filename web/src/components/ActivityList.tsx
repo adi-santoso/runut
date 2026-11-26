@@ -1,11 +1,12 @@
 import { Check, Copy, Pencil, Trash2 } from 'lucide-react'
 import type { Activity } from '@/api/client'
 import { useActivityAction } from '@/api/hooks'
-import { formatDay, formatMinutes } from '@/lib'
+import { formatDay, formatMinutes, spanText } from '@/lib'
 import { useCapture } from './capture'
 import { statusLabel } from './ui'
 
-export function ActivityList({ items, empty, showDate = true }: { items: Activity[]; empty: string; showDate?: boolean }) {
+/** Daftar kegiatan. `day` (timeline): tampilkan progres hari itu; tanpa `day`: tampilkan progres terakhir. */
+export function ActivityList({ items, empty, showDate = true, day }: { items: Activity[]; empty: string; showDate?: boolean; day?: string }) {
   const { openActivity } = useCapture()
   const action = useActivityAction()
   if (!items.length) return <p className="py-6 text-center text-sm text-faint">{empty}</p>
@@ -29,6 +30,7 @@ export function ActivityList({ items, empty, showDate = true }: { items: Activit
             <div className="font-medium">{a.title}</div>
             <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">
               {showDate && <span>{formatDay(a.date)}</span>}
+              {spanText(a) && <span className="rounded bg-accent2/15 px-1.5 font-medium text-accent2">{spanText(a)}</span>}
               {a.start_time && <span>{a.start_time}–{a.end_time}</span>}
               {a.duration_min != null && <span>{formatMinutes(a.duration_min)}</span>}
               <span>{a.category_name}</span>
@@ -42,6 +44,7 @@ export function ActivityList({ items, empty, showDate = true }: { items: Activit
                 </a>
               ))}
             </div>
+            <ProgressNotes a={a} day={day} />
           </div>
           <div className="flex shrink-0 gap-0.5 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
             <IconBtn label="Ubah" onClick={() => openActivity({ editing: a })}><Pencil className="h-3.5 w-3.5" /></IconBtn>
@@ -61,5 +64,20 @@ function IconBtn({ label, onClick, children }: { label: string; onClick: () => v
     <button onClick={onClick} title={label} aria-label={label} className="rounded-md p-1.5 text-faint hover:bg-sunken hover:text-ink">
       {children}
     </button>
+  )
+}
+
+function ProgressNotes({ a, day }: { a: Activity; day?: string }) {
+  const notes = day ? a.progress.filter((p) => p.date === day) : a.progress.slice(-1)
+  if (!notes.length) return null
+  return (
+    <ul className="mt-1 space-y-0.5 border-l-2 border-accent2/40 pl-2 text-xs text-muted">
+      {notes.map((p) => (
+        <li key={p.id}>
+          {!day && <span className="text-faint">{formatDay(p.date)} · </span>}
+          {p.note}
+        </li>
+      ))}
+    </ul>
   )
 }

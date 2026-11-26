@@ -1,10 +1,12 @@
 -- name: ListActivities :many
-SELECT a.*, p.name AS project_name, c.name AS category_name
+-- Rentang tanggal memakai irisan: kegiatan multi-hari ikut bila rentangnya menyentuh periode.
+SELECT a.*, p.name AS project_name, c.name AS category_name,
+       activity_span_end(a.id, a.date, a.end_date, a.status, a.completed_at)::date AS span_end
 FROM activities a
 LEFT JOIN projects p ON p.id = a.project_id
 JOIN categories c ON c.id = a.category_id
 WHERE a.deleted_at IS NULL
-  AND (sqlc.narg(from_date)::date IS NULL OR a.date >= sqlc.narg(from_date))
+  AND (sqlc.narg(from_date)::date IS NULL OR activity_span_end(a.id, a.date, a.end_date, a.status, a.completed_at) >= sqlc.narg(from_date))
   AND (sqlc.narg(to_date)::date IS NULL OR a.date <= sqlc.narg(to_date))
   AND (sqlc.narg(project_id)::bigint IS NULL OR a.project_id = sqlc.narg(project_id))
   AND (sqlc.narg(category_id)::bigint IS NULL OR a.category_id = sqlc.narg(category_id))
@@ -18,8 +20,8 @@ LIMIT sqlc.arg(lim) OFFSET sqlc.arg(off);
 
 -- name: CreateActivity :one
 INSERT INTO activities (date, start_time, end_time, duration_min, project_id, category_id, title, notes,
-                        status, priority, deadline, completed_at, tags, source)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                        status, priority, deadline, completed_at, tags, source, end_date)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 RETURNING *;
 
 -- name: CreateLink :one

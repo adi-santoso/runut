@@ -215,12 +215,12 @@ func (s *Server) buildReport(ctx context.Context, p PeriodInfo, prev *PeriodInfo
 	}
 
 	// Kegiatan per hari (urut tanggal naik) + sorotan
-	slices.SortStableFunc(acts, func(a, b Activity) int { return a.Date.Time.Compare(b.Date.Time) })
+	slices.SortStableFunc(acts, func(a, b Activity) int { return laterOf(a.Date.Time, from).Compare(laterOf(b.Date.Time, from)) })
 	for _, a := range acts {
 		if highlightCategories[strings.ToLower(a.CategoryName)] {
 			doc.Highlights = append(doc.Highlights, a)
 		}
-		label := hariTanggal(a.Date.Time)
+		label := hariTanggal(laterOf(a.Date.Time, from)) // kegiatan yang mulai sebelum periode ditaruh di hari pertama
 		if n := len(doc.Days); n == 0 || doc.Days[n-1].Label != label {
 			doc.Days = append(doc.Days, reportDay{Label: label})
 		}
@@ -328,6 +328,7 @@ var funcs = map[string]any{
 		return htmltpl.HTML(strings.ReplaceAll(htmltpl.HTMLEscapeString(deref(p)), "\n", "<br>"))
 	},
 	"slideNum": func(i int) int { return i + 1 },
+	"span":     spanLabel,
 }
 
 func joinNames(ps []PersonRef) string {
@@ -377,4 +378,20 @@ func renderHTML(name string, doc reportDoc) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// spanLabel: keterangan rentang kegiatan multi-hari, mis. "3 hari (24–26 Nov)" atau "berjalan 3 hari (sejak 24 Nov)".
+func spanLabel(a Activity) string {
+	from, to := a.Date.Time, a.SpanEnd.Time
+	if !to.After(from) {
+		return ""
+	}
+	if a.Status != Done {
+		return fmt.Sprintf("berjalan %d hari (sejak %d %s)", a.SpanDays, from.Day(), bulanPendek[from.Month()])
+	}
+	r := fmt.Sprintf("%d–%d %s", from.Day(), to.Day(), bulanPendek[to.Month()])
+	if from.Month() != to.Month() {
+		r = fmt.Sprintf("%d %s – %d %s", from.Day(), bulanPendek[from.Month()], to.Day(), bulanPendek[to.Month()])
+	}
+	return fmt.Sprintf("%d hari (%s)", a.SpanDays, r)
 }

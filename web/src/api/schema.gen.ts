@@ -282,6 +282,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/activities/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tambah catatan progres harian (todo yang berjalan beberapa hari)
+         * @description Todo yang masih `todo` otomatis menjadi `in_progress`. Tanggal progres tidak boleh sebelum tanggal mulai
+         *     kegiatan; rentang kegiatan ikut memanjang sampai tanggal progres terakhir.
+         */
+        post: operations["addActivityProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{id}/progress/{progressId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                progressId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateActivityProgress"];
+        post?: never;
+        delete: operations["deleteActivityProgress"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/{id}/duplicate": {
         parameters: {
             query?: never;
@@ -835,12 +875,50 @@ export interface components {
             priority?: components["schemas"]["Priority"];
             /** Format: date */
             deadline?: string | null;
+            /**
+             * Format: date
+             * @description Tanggal selesai yang diisi manual
+             */
+            end_date?: string | null;
+            /**
+             * Format: date
+             * @description Hari terakhir rentang (end_date, tanggal selesai, atau hari ini bila masih dikerjakan)
+             */
+            span_end: string;
+            /** @description Lama rentang dalam hari kerja (minimal 1) */
+            span_days: number;
+            /** @description Hanya di timeline: hari kerja ke-berapa dari rentang pada tanggal itu */
+            span_day?: number;
+            progress: components["schemas"]["ActivityProgress"][];
             /** Format: date-time */
             completed_at?: string | null;
             tags: string[];
             source: string;
             links: components["schemas"]["Link"][];
             people: components["schemas"]["PersonRef"][];
+        };
+        ActivityProgress: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            date: string;
+            note: string;
+            source: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ProgressInput: {
+            /**
+             * Format: date
+             * @description Default hari ini
+             */
+            date?: string;
+            note: string;
+            /**
+             * @description Default api
+             * @enum {string}
+             */
+            source?: "web" | "api" | "claude";
         };
         ActivityPage: {
             items: components["schemas"]["Activity"][];
@@ -913,6 +991,11 @@ export interface components {
             priority?: components["schemas"]["Priority"];
             /** Format: date */
             deadline?: string;
+            /**
+             * Format: date
+             * @description Tanggal selesai manual untuk kegiatan beberapa hari (opsional)
+             */
+            end_date?: string;
             tags?: string[];
             links?: components["schemas"]["LinkInput"][];
             person_ids?: number[];
@@ -1806,6 +1889,85 @@ export interface operations {
             header?: never;
             path: {
                 id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    addActivityProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressInput"];
+            };
+        };
+        responses: {
+            /** @description Kegiatan dengan progres terbaru */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateActivityProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                progressId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteActivityProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                progressId: number;
             };
             cookie?: never;
         };

@@ -47,7 +47,7 @@
 {{range .Days}}
 **{{.Label}}**
 {{range .Activities}}
-- {{.Title}} — {{.CategoryName}}{{with .ProjectName}} · {{.}}{{end}}{{with .DurationMin}} · {{mins .}}{{end}}{{if ne .Status "done"}} · _{{status .Status}}_{{end}}{{with .People}} · {{people .}}{{end}}{{range .Links}} · [{{if .Label}}{{str .Label}}{{else}}link{{end}}]({{.Url}}){{end}}
+- {{.Title}} — {{.CategoryName}}{{with .ProjectName}} · {{.}}{{end}}{{with .DurationMin}} · {{mins .}}{{end}}{{with span .}} · {{.}}{{end}}{{if ne .Status "done"}} · _{{status .Status}}_{{end}}{{with .People}} · {{people .}}{{end}}{{range .Links}} · [{{if .Label}}{{str .Label}}{{else}}link{{end}}]({{.Url}}){{end}}
 {{- end}}
 {{end}}
 {{- end}}

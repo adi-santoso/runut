@@ -65,3 +65,13 @@ export function ago(iso: string, now = Date.now()) {
   if (h < 24) return `${h} jam`
   return `${Math.floor(h / 24)} hari`
 }
+
+type Span = { date: string; span_end: string; span_days: number; span_day?: number; status: string }
+
+/** Keterangan rentang kegiatan multi-hari; kosong bila hanya satu hari. */
+export function spanText(a: Span) {
+  if (a.span_end <= a.date) return ''
+  const open = a.status !== 'done'
+  if (a.span_day != null) return open ? `hari ke-${a.span_day} · berjalan` : `hari ${a.span_day} dari ${a.span_days}`
+  return open ? `berjalan ${a.span_days} hari` : `${a.span_days} hari (${formatDay(a.date)} – ${formatDay(a.span_end)})`
+}

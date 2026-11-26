@@ -195,6 +195,27 @@ func (e Priority) Valid() bool {
 	}
 }
 
+// Defines values for ProgressInputSource.
+const (
+	ProgressInputSourceApi    ProgressInputSource = "api"
+	ProgressInputSourceClaude ProgressInputSource = "claude"
+	ProgressInputSourceWeb    ProgressInputSource = "web"
+)
+
+// Valid indicates whether the value is a known member of the ProgressInputSource enum.
+func (e ProgressInputSource) Valid() bool {
+	switch e {
+	case ProgressInputSourceApi:
+		return true
+	case ProgressInputSourceClaude:
+		return true
+	case ProgressInputSourceWeb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PullRequestState.
 const (
 	PullRequestStateClosed PullRequestState = "closed"
@@ -423,16 +444,29 @@ type Activity struct {
 	Deadline     *openapi_types.Date `json:"deadline,omitempty"`
 	DurationMin  *int                `json:"duration_min,omitempty"`
 
+	// EndDate Tanggal selesai yang diisi manual
+	EndDate *openapi_types.Date `json:"end_date,omitempty"`
+
 	// EndTime Example: 10:30
-	EndTime     *string     `json:"end_time,omitempty"`
-	Id          int64       `json:"id"`
-	Links       []Link      `json:"links"`
-	Notes       *string     `json:"notes,omitempty"`
-	People      []PersonRef `json:"people"`
-	Priority    *Priority   `json:"priority,omitempty"`
-	ProjectId   *int64      `json:"project_id,omitempty"`
-	ProjectName *string     `json:"project_name,omitempty"`
-	Source      string      `json:"source"`
+	EndTime     *string            `json:"end_time,omitempty"`
+	Id          int64              `json:"id"`
+	Links       []Link             `json:"links"`
+	Notes       *string            `json:"notes,omitempty"`
+	People      []PersonRef        `json:"people"`
+	Priority    *Priority          `json:"priority,omitempty"`
+	Progress    []ActivityProgress `json:"progress"`
+	ProjectId   *int64             `json:"project_id,omitempty"`
+	ProjectName *string            `json:"project_name,omitempty"`
+	Source      string             `json:"source"`
+
+	// SpanDay Hanya di timeline: hari kerja ke-berapa dari rentang pada tanggal itu
+	SpanDay *int `json:"span_day,omitempty"`
+
+	// SpanDays Lama rentang dalam hari kerja (minimal 1)
+	SpanDays int `json:"span_days"`
+
+	// SpanEnd Hari terakhir rentang (end_date, tanggal selesai, atau hari ini bila masih dikerjakan)
+	SpanEnd openapi_types.Date `json:"span_end"`
 
 	// StartTime Example: 09:00
 	StartTime *string        `json:"start_time,omitempty"`
@@ -449,6 +483,9 @@ type ActivityInput struct {
 
 	// DurationMin Dihitung otomatis dari jam bila kosong
 	DurationMin *int `json:"duration_min,omitempty"`
+
+	// EndDate Tanggal selesai manual untuk kegiatan beberapa hari (opsional)
+	EndDate *openapi_types.Date `json:"end_date,omitempty"`
 
 	// EndTime Example: 10:30
 	EndTime   *string      `json:"end_time,omitempty"`
@@ -476,6 +513,15 @@ type ActivityPage struct {
 	Items   []Activity `json:"items"`
 	Page    int        `json:"page"`
 	PerPage int        `json:"per_page"`
+}
+
+// ActivityProgress defines model for ActivityProgress.
+type ActivityProgress struct {
+	CreatedAt time.Time          `json:"created_at"`
+	Date      openapi_types.Date `json:"date"`
+	Id        int64              `json:"id"`
+	Note      string             `json:"note"`
+	Source    string             `json:"source"`
 }
 
 // ActivityStatus defines model for ActivityStatus.
@@ -790,6 +836,19 @@ type Problem struct {
 	Status int     `json:"status"`
 	Title  string  `json:"title"`
 }
+
+// ProgressInput defines model for ProgressInput.
+type ProgressInput struct {
+	// Date Default hari ini
+	Date *openapi_types.Date `json:"date,omitempty"`
+	Note string              `json:"note"`
+
+	// Source Default api
+	Source *ProgressInputSource `json:"source,omitempty"`
+}
+
+// ProgressInputSource Default api
+type ProgressInputSource string
 
 // Project defines model for Project.
 type Project struct {
@@ -1234,6 +1293,12 @@ type UpdateActivityJSONRequestBody = ActivityInput
 // DuplicateActivityJSONRequestBody defines body for DuplicateActivity for application/json ContentType.
 type DuplicateActivityJSONRequestBody DuplicateActivityJSONBody
 
+// AddActivityProgressJSONRequestBody defines body for AddActivityProgress for application/json ContentType.
+type AddActivityProgressJSONRequestBody = ProgressInput
+
+// UpdateActivityProgressJSONRequestBody defines body for UpdateActivityProgress for application/json ContentType.
+type UpdateActivityProgressJSONRequestBody = ProgressInput
+
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody = CategoryInput
 
@@ -1305,6 +1370,15 @@ type ServerInterface interface {
 	// DuplicateActivity Salin kegiatan (mis. meeting rutin) ke tanggal lain
 	// (POST /activities/{id}/duplicate)
 	DuplicateActivity(w http.ResponseWriter, r *http.Request, id Id)
+	// AddActivityProgress Tambah catatan progres harian (todo yang berjalan beberapa hari)
+	// (POST /activities/{id}/progress)
+	AddActivityProgress(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (DELETE /activities/{id}/progress/{progressId})
+	DeleteActivityProgress(w http.ResponseWriter, r *http.Request, id Id, progressId int64)
+
+	// (PUT /activities/{id}/progress/{progressId})
+	UpdateActivityProgress(w http.ResponseWriter, r *http.Request, id Id, progressId int64)
 
 	// (POST /activities/{id}/restore)
 	RestoreActivity(w http.ResponseWriter, r *http.Request, id Id)
@@ -1483,6 +1557,22 @@ func (_ Unimplemented) CompleteActivity(w http.ResponseWriter, r *http.Request, 
 // DuplicateActivity Salin kegiatan (mis. meeting rutin) ke tanggal lain
 // (POST /activities/{id}/duplicate)
 func (_ Unimplemented) DuplicateActivity(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddActivityProgress Tambah catatan progres harian (todo yang berjalan beberapa hari)
+// (POST /activities/{id}/progress)
+func (_ Unimplemented) AddActivityProgress(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /activities/{id}/progress/{progressId})
+func (_ Unimplemented) DeleteActivityProgress(w http.ResponseWriter, r *http.Request, id Id, progressId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /activities/{id}/progress/{progressId})
+func (_ Unimplemented) UpdateActivityProgress(w http.ResponseWriter, r *http.Request, id Id, progressId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2022,6 +2112,102 @@ func (siw *ServerInterfaceWrapper) DuplicateActivity(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DuplicateActivity(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddActivityProgress operation middleware
+func (siw *ServerInterfaceWrapper) AddActivityProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddActivityProgress(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteActivityProgress operation middleware
+func (siw *ServerInterfaceWrapper) DeleteActivityProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "progressId" -------------
+	var progressId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "progressId", chi.URLParam(r, "progressId"), &progressId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "progressId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteActivityProgress(w, r, id, progressId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateActivityProgress operation middleware
+func (siw *ServerInterfaceWrapper) UpdateActivityProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "progressId" -------------
+	var progressId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "progressId", chi.URLParam(r, "progressId"), &progressId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "progressId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateActivityProgress(w, r, id, progressId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3577,6 +3763,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/activities/{id}/complete", wrapper.CompleteActivity)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/activities/{id}/progress", wrapper.AddActivityProgress)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/activities/{id}/progress/{progressId}", wrapper.DeleteActivityProgress)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/activities/{id}/progress/{progressId}", wrapper.UpdateActivityProgress)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/activities/{id}/duplicate", wrapper.DuplicateActivity)
 	})
 	r.Group(func(r chi.Router) {
@@ -3924,6 +4119,127 @@ type DuplicateActivitydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DuplicateActivitydefaultApplicationProblemPlusJSONResponse) VisitDuplicateActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddActivityProgressRequestObject struct {
+	Id   Id `json:"id"`
+	Body *AddActivityProgressJSONRequestBody
+}
+
+type AddActivityProgressResponseObject interface {
+	VisitAddActivityProgressResponse(w http.ResponseWriter) error
+}
+
+type AddActivityProgress201JSONResponse Activity
+
+func (response AddActivityProgress201JSONResponse) VisitAddActivityProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddActivityProgressdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AddActivityProgressdefaultApplicationProblemPlusJSONResponse) VisitAddActivityProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteActivityProgressRequestObject struct {
+	Id         Id    `json:"id"`
+	ProgressId int64 `json:"progressId"`
+}
+
+type DeleteActivityProgressResponseObject interface {
+	VisitDeleteActivityProgressResponse(w http.ResponseWriter) error
+}
+
+type DeleteActivityProgress200JSONResponse Activity
+
+func (response DeleteActivityProgress200JSONResponse) VisitDeleteActivityProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteActivityProgressdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteActivityProgressdefaultApplicationProblemPlusJSONResponse) VisitDeleteActivityProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateActivityProgressRequestObject struct {
+	Id         Id    `json:"id"`
+	ProgressId int64 `json:"progressId"`
+	Body       *UpdateActivityProgressJSONRequestBody
+}
+
+type UpdateActivityProgressResponseObject interface {
+	VisitUpdateActivityProgressResponse(w http.ResponseWriter) error
+}
+
+type UpdateActivityProgress200JSONResponse Activity
+
+func (response UpdateActivityProgress200JSONResponse) VisitUpdateActivityProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateActivityProgressdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateActivityProgressdefaultApplicationProblemPlusJSONResponse) VisitUpdateActivityProgressResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5615,6 +5931,15 @@ type StrictServerInterface interface {
 	// DuplicateActivity Salin kegiatan (mis. meeting rutin) ke tanggal lain
 	// (POST /activities/{id}/duplicate)
 	DuplicateActivity(ctx context.Context, request DuplicateActivityRequestObject) (DuplicateActivityResponseObject, error)
+	// AddActivityProgress Tambah catatan progres harian (todo yang berjalan beberapa hari)
+	// (POST /activities/{id}/progress)
+	AddActivityProgress(ctx context.Context, request AddActivityProgressRequestObject) (AddActivityProgressResponseObject, error)
+
+	// (DELETE /activities/{id}/progress/{progressId})
+	DeleteActivityProgress(ctx context.Context, request DeleteActivityProgressRequestObject) (DeleteActivityProgressResponseObject, error)
+
+	// (PUT /activities/{id}/progress/{progressId})
+	UpdateActivityProgress(ctx context.Context, request UpdateActivityProgressRequestObject) (UpdateActivityProgressResponseObject, error)
 
 	// (POST /activities/{id}/restore)
 	RestoreActivity(ctx context.Context, request RestoreActivityRequestObject) (RestoreActivityResponseObject, error)
@@ -5988,6 +6313,100 @@ func (sh *strictHandler) DuplicateActivity(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DuplicateActivityResponseObject); ok {
 		if err := validResponse.VisitDuplicateActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddActivityProgress operation middleware
+func (sh *strictHandler) AddActivityProgress(w http.ResponseWriter, r *http.Request, id Id) {
+	var request AddActivityProgressRequestObject
+
+	request.Id = id
+
+	var body AddActivityProgressJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddActivityProgress(ctx, request.(AddActivityProgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddActivityProgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddActivityProgressResponseObject); ok {
+		if err := validResponse.VisitAddActivityProgressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteActivityProgress operation middleware
+func (sh *strictHandler) DeleteActivityProgress(w http.ResponseWriter, r *http.Request, id Id, progressId int64) {
+	var request DeleteActivityProgressRequestObject
+
+	request.Id = id
+	request.ProgressId = progressId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteActivityProgress(ctx, request.(DeleteActivityProgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteActivityProgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteActivityProgressResponseObject); ok {
+		if err := validResponse.VisitDeleteActivityProgressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateActivityProgress operation middleware
+func (sh *strictHandler) UpdateActivityProgress(w http.ResponseWriter, r *http.Request, id Id, progressId int64) {
+	var request UpdateActivityProgressRequestObject
+
+	request.Id = id
+	request.ProgressId = progressId
+
+	var body UpdateActivityProgressJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateActivityProgress(ctx, request.(UpdateActivityProgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateActivityProgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateActivityProgressResponseObject); ok {
+		if err := validResponse.VisitUpdateActivityProgressResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7244,119 +7663,125 @@ func (sh *strictHandler) PurgeTrash(w http.ResponseWriter, r *http.Request, kind
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"AA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

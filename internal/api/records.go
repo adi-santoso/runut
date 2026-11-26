@@ -30,6 +30,15 @@ func activityOut(ctx context.Context, q *store.Queries, rows []store.ListActivit
 	if err != nil {
 		return nil, err
 	}
+	progress, err := q.ListActivityProgress(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	byProgress := map[int64][]ActivityProgress{}
+	for _, p := range progress {
+		byProgress[p.ActivityID] = append(byProgress[p.ActivityID], ActivityProgress{Id: p.ID, Date: date(p.Date), Note: p.Note,
+			Source: string(p.Source), CreatedAt: p.CreatedAt})
+	}
 	byLink := map[int64][]Link{}
 	for _, l := range links {
 		byLink[l.EntityID] = append(byLink[l.EntityID], Link{Url: l.Url, Label: l.Label})
@@ -40,7 +49,7 @@ func activityOut(ctx context.Context, q *store.Queries, rows []store.ListActivit
 	}
 	out := make([]Activity, len(rows))
 	for i, a := range rows {
-		out[i] = toActivity(a, byLink[a.ID], byPerson[a.ID])
+		out[i] = toActivity(a, byLink[a.ID], byPerson[a.ID], byProgress[a.ID])
 	}
 	return out, nil
 }
@@ -101,15 +110,6 @@ func (s *Server) activityParams(in ActivityInput) (store.CreateActivityParams, e
 	if in.Status != nil {
 		status = store.ActivityStatus(*in.Status)
 	}
-	var completed *time.Time
-	if status == store.ActivityStatusDone {
-		now := time.Now()
-		if in.Date.Time.Before(s.today()) { // dicatat belakangan: anggap selesai sore hari itu
-			t := time.Date(in.Date.Year(), in.Date.Month(), in.Date.Day(), 17, 0, 0, 0, s.Loc)
-			now = t
-		}
-		completed = &now
-	}
 	var priority *store.PriorityLevel
 	if in.Priority != nil {
 		v := store.PriorityLevel(*in.Priority)
@@ -127,10 +127,31 @@ func (s *Server) activityParams(in ActivityInput) (store.CreateActivityParams, e
 	if in.Deadline != nil {
 		deadline = &in.Deadline.Time
 	}
+	var endDate *time.Time
+	if in.EndDate != nil {
+		if in.EndDate.Time.Before(in.Date.Time) {
+			return p, badRequest("tanggal selesai tidak boleh sebelum tanggal mulai")
+		}
+		if !in.EndDate.Time.Equal(in.Date.Time) {
+			endDate = &in.EndDate.Time
+		}
+	}
+	var completed *time.Time
+	if status == store.ActivityStatusDone {
+		now := time.Now()
+		last := in.Date.Time
+		if endDate != nil {
+			last = *endDate
+		}
+		if last.Before(s.today()) { // dicatat belakangan: anggap selesai sore hari terakhirnya
+			now = time.Date(last.Year(), last.Month(), last.Day(), 17, 0, 0, 0, s.Loc)
+		}
+		completed = &now
+	}
 	return store.CreateActivityParams{
 		Date: in.Date.Time, StartTime: start, EndTime: end, DurationMin: duration, ProjectID: in.ProjectId,
 		CategoryID: in.CategoryId, Title: title, Notes: emptyToNil(in.Notes), Status: status, Priority: priority,
-		Deadline: deadline, CompletedAt: completed, Tags: tags, Source: source,
+		Deadline: deadline, CompletedAt: completed, Tags: tags, Source: source, EndDate: endDate,
 	}, nil
 }
 
@@ -221,7 +242,7 @@ func (s *Server) UpdateActivity(ctx context.Context, r UpdateActivityRequestObje
 		if _, err := q.UpdateActivity(ctx, store.UpdateActivityParams{
 			ID: r.Id, Date: p.Date, StartTime: p.StartTime, EndTime: p.EndTime, DurationMin: p.DurationMin,
 			ProjectID: p.ProjectID, CategoryID: p.CategoryID, Title: p.Title, Notes: p.Notes, Status: p.Status,
-			Priority: p.Priority, Deadline: p.Deadline, Tags: p.Tags,
+			Priority: p.Priority, Deadline: p.Deadline, Tags: p.Tags, EndDate: p.EndDate,
 		}); err != nil {
 			return err
 		}
@@ -310,6 +331,93 @@ func (s *Server) DuplicateActivity(ctx context.Context, r DuplicateActivityReque
 		return nil, err
 	}
 	return DuplicateActivity201JSONResponse(a), nil
+}
+
+// ---------- progres harian ----------
+
+// progressParams memvalidasi catatan progres terhadap tanggal mulai kegiatan.
+func (s *Server) progressParams(ctx context.Context, q *store.Queries, id int64, in ProgressInput) (time.Time, string, error) {
+	cur, err := q.GetActivity(ctx, id)
+	if err != nil {
+		return time.Time{}, "", err
+	}
+	note := strings.TrimSpace(in.Note)
+	if note == "" {
+		return time.Time{}, "", badRequest("catatan progres wajib diisi")
+	}
+	day := s.today()
+	if in.Date != nil {
+		day = in.Date.Time
+	}
+	if day.Before(cur.Date) {
+		return time.Time{}, "", badRequest("tanggal progres tidak boleh sebelum tanggal mulai kegiatan (" + tanggal(cur.Date) + ")")
+	}
+	return day, note, nil
+}
+
+func (s *Server) AddActivityProgress(ctx context.Context, r AddActivityProgressRequestObject) (AddActivityProgressResponseObject, error) {
+	var out Activity
+	err := s.inTx(ctx, func(q *store.Queries) error {
+		day, note, err := s.progressParams(ctx, q, r.Id, *r.Body)
+		if err != nil {
+			return err
+		}
+		source := store.EntrySourceApi
+		if r.Body.Source != nil {
+			source = store.EntrySource(*r.Body.Source)
+		}
+		if _, err := q.CreateActivityProgress(ctx, store.CreateActivityProgressParams{ActivityID: r.Id, Date: day, Note: note, Source: source}); err != nil {
+			return err
+		}
+		if err := q.StartActivity(ctx, r.Id); err != nil {
+			return err
+		}
+		out, err = s.loadActivity(ctx, q, r.Id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return AddActivityProgress201JSONResponse(out), nil
+}
+
+func (s *Server) UpdateActivityProgress(ctx context.Context, r UpdateActivityProgressRequestObject) (UpdateActivityProgressResponseObject, error) {
+	var out Activity
+	err := s.inTx(ctx, func(q *store.Queries) error {
+		day, note, err := s.progressParams(ctx, q, r.Id, *r.Body)
+		if err != nil {
+			return err
+		}
+		n, err := q.UpdateActivityProgress(ctx, store.UpdateActivityProgressParams{ActivityID: r.Id, ID: r.ProgressId, Date: day, Note: note})
+		if err == nil && n == 0 {
+			err = pgx.ErrNoRows
+		}
+		if err != nil {
+			return err
+		}
+		out, err = s.loadActivity(ctx, q, r.Id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return UpdateActivityProgress200JSONResponse(out), nil
+}
+
+func (s *Server) DeleteActivityProgress(ctx context.Context, r DeleteActivityProgressRequestObject) (DeleteActivityProgressResponseObject, error) {
+	q := s.q()
+	n, err := q.DeleteActivityProgress(ctx, store.DeleteActivityProgressParams{ActivityID: r.Id, ID: r.ProgressId})
+	if err == nil && n == 0 {
+		err = pgx.ErrNoRows
+	}
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.loadActivity(ctx, q, r.Id)
+	if err != nil {
+		return nil, err
+	}
+	return DeleteActivityProgress200JSONResponse(a), nil
 }
 
 // ---------- catat cepat ----------

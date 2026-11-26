@@ -84,9 +84,9 @@ func (q *Queries) CountRecords(ctx context.Context) (CountRecordsRow, error) {
 
 const createActivity = `-- name: CreateActivity :one
 INSERT INTO activities (date, start_time, end_time, duration_min, project_id, category_id, title, notes,
-                        status, priority, deadline, completed_at, tags, source)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-RETURNING id, date, start_time, end_time, duration_min, project_id, category_id, title, notes, status, priority, deadline, completed_at, tags, source, created_at, updated_at, deleted_at
+                        status, priority, deadline, completed_at, tags, source, end_date)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+RETURNING id, date, start_time, end_time, duration_min, project_id, category_id, title, notes, status, priority, deadline, completed_at, tags, source, created_at, updated_at, deleted_at, end_date
 `
 
 type CreateActivityParams struct {
@@ -104,6 +104,7 @@ type CreateActivityParams struct {
 	CompletedAt *time.Time
 	Tags        []string
 	Source      EntrySource
+	EndDate     *time.Time
 }
 
 func (q *Queries) CreateActivity(ctx context.Context, arg CreateActivityParams) (Activity, error) {
@@ -122,6 +123,7 @@ func (q *Queries) CreateActivity(ctx context.Context, arg CreateActivityParams) 
 		arg.CompletedAt,
 		arg.Tags,
 		arg.Source,
+		arg.EndDate,
 	)
 	var i Activity
 	err := row.Scan(
@@ -143,6 +145,7 @@ func (q *Queries) CreateActivity(ctx context.Context, arg CreateActivityParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EndDate,
 	)
 	return i, err
 }
@@ -223,12 +226,13 @@ func (q *Queries) InsertImportedPullRequest(ctx context.Context, arg InsertImpor
 }
 
 const listActivities = `-- name: ListActivities :many
-SELECT a.id, a.date, a.start_time, a.end_time, a.duration_min, a.project_id, a.category_id, a.title, a.notes, a.status, a.priority, a.deadline, a.completed_at, a.tags, a.source, a.created_at, a.updated_at, a.deleted_at, p.name AS project_name, c.name AS category_name
+SELECT a.id, a.date, a.start_time, a.end_time, a.duration_min, a.project_id, a.category_id, a.title, a.notes, a.status, a.priority, a.deadline, a.completed_at, a.tags, a.source, a.created_at, a.updated_at, a.deleted_at, a.end_date, p.name AS project_name, c.name AS category_name,
+       activity_span_end(a.id, a.date, a.end_date, a.status, a.completed_at)::date AS span_end
 FROM activities a
 LEFT JOIN projects p ON p.id = a.project_id
 JOIN categories c ON c.id = a.category_id
 WHERE a.deleted_at IS NULL
-  AND ($1::date IS NULL OR a.date >= $1)
+  AND ($1::date IS NULL OR activity_span_end(a.id, a.date, a.end_date, a.status, a.completed_at) >= $1)
   AND ($2::date IS NULL OR a.date <= $2)
   AND ($3::bigint IS NULL OR a.project_id = $3)
   AND ($4::bigint IS NULL OR a.category_id = $4)
@@ -272,10 +276,13 @@ type ListActivitiesRow struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	DeletedAt    *time.Time
+	EndDate      *time.Time
 	ProjectName  *string
 	CategoryName string
+	SpanEnd      time.Time
 }
 
+// Rentang tanggal memakai irisan: kegiatan multi-hari ikut bila rentangnya menyentuh periode.
 func (q *Queries) ListActivities(ctx context.Context, arg ListActivitiesParams) ([]ListActivitiesRow, error) {
 	rows, err := q.db.Query(ctx, listActivities,
 		arg.FromDate,
@@ -314,8 +321,10 @@ func (q *Queries) ListActivities(ctx context.Context, arg ListActivitiesParams) 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.EndDate,
 			&i.ProjectName,
 			&i.CategoryName,
+			&i.SpanEnd,
 		); err != nil {
 			return nil, err
 		}

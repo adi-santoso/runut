@@ -38,7 +38,7 @@ func (q *Queries) ClearActivityPeople(ctx context.Context, activityID int64) err
 const completeActivity = `-- name: CompleteActivity :one
 UPDATE activities SET status = 'done', completed_at = coalesce(completed_at, now()), updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, date, start_time, end_time, duration_min, project_id, category_id, title, notes, status, priority, deadline, completed_at, tags, source, created_at, updated_at, deleted_at
+RETURNING id, date, start_time, end_time, duration_min, project_id, category_id, title, notes, status, priority, deadline, completed_at, tags, source, created_at, updated_at, deleted_at, end_date
 `
 
 func (q *Queries) CompleteActivity(ctx context.Context, id int64) (Activity, error) {
@@ -63,6 +63,7 @@ func (q *Queries) CompleteActivity(ctx context.Context, id int64) (Activity, err
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EndDate,
 	)
 	return i, err
 }
@@ -76,6 +77,53 @@ func (q *Queries) CountNonPRActivitiesOn(ctx context.Context, date time.Time) (i
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const createActivityProgress = `-- name: CreateActivityProgress :one
+INSERT INTO activity_progress (activity_id, date, note, source) VALUES ($1, $2, $3, $4) RETURNING id, activity_id, date, note, source, created_at
+`
+
+type CreateActivityProgressParams struct {
+	ActivityID int64
+	Date       time.Time
+	Note       string
+	Source     EntrySource
+}
+
+func (q *Queries) CreateActivityProgress(ctx context.Context, arg CreateActivityProgressParams) (ActivityProgress, error) {
+	row := q.db.QueryRow(ctx, createActivityProgress,
+		arg.ActivityID,
+		arg.Date,
+		arg.Note,
+		arg.Source,
+	)
+	var i ActivityProgress
+	err := row.Scan(
+		&i.ID,
+		&i.ActivityID,
+		&i.Date,
+		&i.Note,
+		&i.Source,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const deleteActivityProgress = `-- name: DeleteActivityProgress :execrows
+DELETE FROM activity_progress WHERE id = $2 AND activity_id = $1
+`
+
+type DeleteActivityProgressParams struct {
+	ActivityID int64
+	ID         int64
+}
+
+func (q *Queries) DeleteActivityProgress(ctx context.Context, arg DeleteActivityProgressParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteActivityProgress, arg.ActivityID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteLinks = `-- name: DeleteLinks :exec
@@ -93,7 +141,8 @@ func (q *Queries) DeleteLinks(ctx context.Context, arg DeleteLinksParams) error 
 }
 
 const getActivity = `-- name: GetActivity :one
-SELECT a.id, a.date, a.start_time, a.end_time, a.duration_min, a.project_id, a.category_id, a.title, a.notes, a.status, a.priority, a.deadline, a.completed_at, a.tags, a.source, a.created_at, a.updated_at, a.deleted_at, p.name AS project_name, c.name AS category_name
+SELECT a.id, a.date, a.start_time, a.end_time, a.duration_min, a.project_id, a.category_id, a.title, a.notes, a.status, a.priority, a.deadline, a.completed_at, a.tags, a.source, a.created_at, a.updated_at, a.deleted_at, a.end_date, p.name AS project_name, c.name AS category_name,
+       activity_span_end(a.id, a.date, a.end_date, a.status, a.completed_at)::date AS span_end
 FROM activities a
 LEFT JOIN projects p ON p.id = a.project_id
 JOIN categories c ON c.id = a.category_id
@@ -119,8 +168,10 @@ type GetActivityRow struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	DeletedAt    *time.Time
+	EndDate      *time.Time
 	ProjectName  *string
 	CategoryName string
+	SpanEnd      time.Time
 }
 
 func (q *Queries) GetActivity(ctx context.Context, id int64) (GetActivityRow, error) {
@@ -145,8 +196,10 @@ func (q *Queries) GetActivity(ctx context.Context, id int64) (GetActivityRow, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EndDate,
 		&i.ProjectName,
 		&i.CategoryName,
+		&i.SpanEnd,
 	)
 	return i, err
 }
@@ -190,6 +243,37 @@ func (q *Queries) ListActivityPeople(ctx context.Context, ids []int64) ([]ListAc
 	return items, nil
 }
 
+const listActivityProgress = `-- name: ListActivityProgress :many
+SELECT id, activity_id, date, note, source, created_at FROM activity_progress WHERE activity_id = ANY($1::bigint[]) ORDER BY date, id
+`
+
+func (q *Queries) ListActivityProgress(ctx context.Context, ids []int64) ([]ActivityProgress, error) {
+	rows, err := q.db.Query(ctx, listActivityProgress, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ActivityProgress
+	for rows.Next() {
+		var i ActivityProgress
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActivityID,
+			&i.Date,
+			&i.Note,
+			&i.Source,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const restoreActivity = `-- name: RestoreActivity :execrows
 UPDATE activities SET deleted_at = NULL WHERE id = $1 AND deleted_at IS NOT NULL
 `
@@ -214,14 +298,25 @@ func (q *Queries) SoftDeleteActivity(ctx context.Context, id int64) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const startActivity = `-- name: StartActivity :exec
+UPDATE activities SET status = 'in_progress', updated_at = now()
+WHERE id = $1 AND status = 'todo' AND deleted_at IS NULL
+`
+
+// Progres pertama pada todo yang belum mulai → otomatis "sedang dikerjakan".
+func (q *Queries) StartActivity(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, startActivity, id)
+	return err
+}
+
 const updateActivity = `-- name: UpdateActivity :one
 UPDATE activities SET
     date = $2, start_time = $3, end_time = $4, duration_min = $5, project_id = $6, category_id = $7,
-    title = $8, notes = $9, status = $10, priority = $11, deadline = $12, tags = $13,
+    title = $8, notes = $9, status = $10, priority = $11, deadline = $12, tags = $13, end_date = $14,
     completed_at = CASE WHEN $10::activity_status = 'done' THEN coalesce(completed_at, now()) ELSE NULL END,
     updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, date, start_time, end_time, duration_min, project_id, category_id, title, notes, status, priority, deadline, completed_at, tags, source, created_at, updated_at, deleted_at
+RETURNING id, date, start_time, end_time, duration_min, project_id, category_id, title, notes, status, priority, deadline, completed_at, tags, source, created_at, updated_at, deleted_at, end_date
 `
 
 type UpdateActivityParams struct {
@@ -238,6 +333,7 @@ type UpdateActivityParams struct {
 	Priority    *PriorityLevel
 	Deadline    *time.Time
 	Tags        []string
+	EndDate     *time.Time
 }
 
 func (q *Queries) UpdateActivity(ctx context.Context, arg UpdateActivityParams) (Activity, error) {
@@ -255,6 +351,7 @@ func (q *Queries) UpdateActivity(ctx context.Context, arg UpdateActivityParams) 
 		arg.Priority,
 		arg.Deadline,
 		arg.Tags,
+		arg.EndDate,
 	)
 	var i Activity
 	err := row.Scan(
@@ -276,6 +373,31 @@ func (q *Queries) UpdateActivity(ctx context.Context, arg UpdateActivityParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EndDate,
 	)
 	return i, err
+}
+
+const updateActivityProgress = `-- name: UpdateActivityProgress :execrows
+UPDATE activity_progress SET date = $3, note = $4 WHERE id = $2 AND activity_id = $1
+`
+
+type UpdateActivityProgressParams struct {
+	ActivityID int64
+	ID         int64
+	Date       time.Time
+	Note       string
+}
+
+func (q *Queries) UpdateActivityProgress(ctx context.Context, arg UpdateActivityProgressParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateActivityProgress,
+		arg.ActivityID,
+		arg.ID,
+		arg.Date,
+		arg.Note,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

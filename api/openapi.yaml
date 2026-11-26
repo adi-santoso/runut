@@ -364,6 +364,58 @@ paths:
               schema: { $ref: "#/components/schemas/Activity" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /activities/{id}/progress:
+    post:
+      operationId: addActivityProgress
+      tags: [pencatatan]
+      summary: Tambah catatan progres harian (todo yang berjalan beberapa hari)
+      description: |
+        Todo yang masih `todo` otomatis menjadi `in_progress`. Tanggal progres tidak boleh sebelum tanggal mulai
+        kegiatan; rentang kegiatan ikut memanjang sampai tanggal progres terakhir.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProgressInput" }
+      responses:
+        "201":
+          description: Kegiatan dengan progres terbaru
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Activity" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /activities/{id}/progress/{progressId}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - { name: progressId, in: path, required: true, schema: { type: integer, format: int64 } }
+    put:
+      operationId: updateActivityProgress
+      tags: [pencatatan]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProgressInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Activity" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteActivityProgress
+      tags: [pencatatan]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Activity" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /activities/{id}/duplicate:
     post:
       operationId: duplicateActivity
@@ -994,7 +1046,7 @@ components:
         label: { type: string, nullable: true }
     Activity:
       type: object
-      required: [id, date, category_id, category_name, title, status, tags, source, links, people]
+      required: [id, date, category_id, category_name, title, status, tags, source, links, people, span_end, span_days, progress]
       properties:
         id: { type: integer, format: int64 }
         date: { type: string, format: date }
@@ -1010,11 +1062,32 @@ components:
         status: { $ref: "#/components/schemas/ActivityStatus" }
         priority: { $ref: "#/components/schemas/Priority" }
         deadline: { type: string, format: date, nullable: true }
+        end_date: { type: string, format: date, nullable: true, description: "Tanggal selesai yang diisi manual" }
+        span_end: { type: string, format: date, description: "Hari terakhir rentang (end_date, tanggal selesai, atau hari ini bila masih dikerjakan)" }
+        span_days: { type: integer, description: "Lama rentang dalam hari kerja (minimal 1)" }
+        span_day: { type: integer, description: "Hanya di timeline: hari kerja ke-berapa dari rentang pada tanggal itu" }
+        progress: { type: array, items: { $ref: "#/components/schemas/ActivityProgress" } }
         completed_at: { type: string, format: date-time, nullable: true }
         tags: { type: array, items: { type: string } }
         source: { type: string }
         links: { type: array, items: { $ref: "#/components/schemas/Link" } }
         people: { type: array, items: { $ref: "#/components/schemas/PersonRef" } }
+    ActivityProgress:
+      type: object
+      required: [id, date, note, source, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        date: { type: string, format: date }
+        note: { type: string }
+        source: { type: string }
+        created_at: { type: string, format: date-time }
+    ProgressInput:
+      type: object
+      required: [note]
+      properties:
+        date: { type: string, format: date, description: "Default hari ini" }
+        note: { type: string, minLength: 1 }
+        source: { type: string, enum: [web, api, claude], description: "Default api" }
     ActivityPage:
       type: object
       required: [items, page, per_page]
@@ -1087,6 +1160,7 @@ components:
         status: { $ref: "#/components/schemas/ActivityStatus" }
         priority: { $ref: "#/components/schemas/Priority" }
         deadline: { type: string, format: date }
+        end_date: { type: string, format: date, description: "Tanggal selesai manual untuk kegiatan beberapa hari (opsional)" }
         tags: { type: array, items: { type: string } }
         links: { type: array, items: { $ref: "#/components/schemas/LinkInput" } }
         person_ids: { type: array, items: { type: integer, format: int64 } }

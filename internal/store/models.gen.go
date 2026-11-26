@@ -334,11 +334,21 @@ type Activity struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	DeletedAt   *time.Time
+	EndDate     *time.Time
 }
 
 type ActivityPerson struct {
 	ActivityID int64
 	PersonID   int64
+}
+
+type ActivityProgress struct {
+	ID         int64
+	ActivityID int64
+	Date       time.Time
+	Note       string
+	Source     EntrySource
+	CreatedAt  time.Time
 }
 
 type Category struct {

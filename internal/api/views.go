@@ -170,8 +170,14 @@ func (s *Server) GetTimeline(ctx context.Context, r GetTimelineRequestObject) (G
 		return d
 	}
 	for _, a := range acts {
-		d := day(a.Date.Time)
-		d.Activities = append(d.Activities, a)
+		for _, t := range spanDays(a, from, to) {
+			d := day(t)
+			if a.SpanEnd.Time.After(a.Date.Time) {
+				n := max(1, workdays(a.Date.Time, t))
+				a.SpanDay = &n
+			}
+			d.Activities = append(d.Activities, a)
+		}
 	}
 	for _, pr := range prRows {
 		if pid := r.Params.PersonId; pid != nil && (pr.AuthorPersonID == nil || *pr.AuthorPersonID != *pid) {
@@ -200,6 +206,23 @@ func (s *Server) GetTimeline(ctx context.Context, r GetTimelineRequestObject) (G
 	}
 	sort.Slice(out.Days, func(i, j int) bool { return out.Days[i].Date.Time.After(out.Days[j].Date.Time) })
 	return GetTimeline200JSONResponse(out), nil
+}
+
+// spanDays: hari-hari (di dalam periode) tempat kegiatan multi-hari tampil di timeline — setiap hari kerja dalam
+// rentangnya, ditambah hari mulai, hari terakhir, dan hari ber-progres walau jatuh di akhir pekan.
+func spanDays(a Activity, from, to time.Time) []time.Time {
+	progress := map[time.Time]bool{}
+	for _, p := range a.Progress {
+		progress[p.Date.Time] = true
+	}
+	var out []time.Time
+	for t := laterOf(a.Date.Time, from); !t.After(a.SpanEnd.Time) && !t.After(to); t = t.AddDate(0, 0, 1) {
+		weekend := t.Weekday() == time.Saturday || t.Weekday() == time.Sunday
+		if !weekend || t.Equal(a.Date.Time) || t.Equal(a.SpanEnd.Time) || progress[t] {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 func hasPerson(people []PersonRef, id int64) bool {

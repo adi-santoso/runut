@@ -1,6 +1,6 @@
 ---
 name: tracker-aktivitas
-description: Mencatat & membaca log kerja tech lead lewat API lokal catatanku (http://localhost:7777). Pakai saat user minta "catat …", "tambah kegiatan/todo/keputusan", "cek/update PR ku hari ini", "PR mana yang perlu kureview", "tanggal X ngapain", "todo apa yang belum selesai", "ringkasan/laporan sprint N atau bulan X".
+description: Mencatat & membaca log kerja tech lead lewat API lokal catatanku (http://localhost:7777). Pakai saat user minta "catat …", "catat progres …", "tambah kegiatan/todo/keputusan", "cek/update PR ku hari ini", "PR mana yang perlu kureview", "tanggal X ngapain", "todo apa yang belum selesai", "ringkasan/laporan sprint N atau bulan X".
 ---
 
 # catatanku — log kerja tech lead (lewat API)
@@ -46,6 +46,16 @@ curl -s -X POST $B/activities -H 'content-type: application/json' -d '{
 ```
 Ubah: `GET /activities/{id}` lalu `PUT /activities/{id}` dengan **objek lengkap** (PUT mengganti semua field).
 Selesai: `POST /activities/{id}/complete`. Hapus (ke sampah, bisa dipulihkan 30 hari): `DELETE /activities/{id}`.
+
+**Todo beberapa hari** — `date` = tanggal mulai, `end_date` = tanggal selesai (opsional; kegiatan yang sudah lewat dan
+berlangsung beberapa hari, mis. "catat migrasi user 24–26 Nov" → `date` 24, `end_date` 26, status done). Todo yang
+`in_progress`/`blocked` otomatis membentang sampai hari ini; respons berisi `span_end`, `span_days` (hari kerja), `progress`.
+"catat progres X: …" → cari todo terbuka yang cocok (`GET /activities?open=true&q=X`; bila ragu, tanya user), lalu:
+```bash
+curl -s -X POST $B/activities/42/progress -H 'content-type: application/json' \
+  -d '{"note":"tabel order selesai dimigrasi","source":"claude"}'     # date default hari ini; todo → in_progress
+```
+Ubah/hapus progres: `PUT` / `DELETE /activities/{id}/progress/{progressId}`. Tandai selesai tetap lewat `/complete`.
 
 **Keputusan teknis**:
 ```bash

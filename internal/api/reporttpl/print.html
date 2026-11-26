@@ -76,7 +76,7 @@ footer{margin-top:36px;font-size:11px;color:var(--faint)}
 {{if .Days}}
 <h2>Kegiatan per hari</h2>
 {{range .Days}}<div class="day"><div class="d">{{.Label}}</div><ul>
-{{range .Activities}}<li>{{.Title}} <span class="faint">— {{.CategoryName}}{{with .ProjectName}} · {{.}}{{end}}{{with .DurationMin}} · {{mins .}}{{end}}{{if ne .Status "done"}} · {{status .Status}}{{end}}{{with .People}} · {{people .}}{{end}}</span>{{range .Links}} · <a href="{{.Url}}">{{if .Label}}{{str .Label}}{{else}}link{{end}}</a>{{end}}</li>
+{{range .Activities}}<li>{{.Title}} <span class="faint">— {{.CategoryName}}{{with .ProjectName}} · {{.}}{{end}}{{with .DurationMin}} · {{mins .}}{{end}}{{with span .}} · {{.}}{{end}}{{if ne .Status "done"}} · {{status .Status}}{{end}}{{with .People}} · {{people .}}{{end}}</span>{{range .Links}} · <a href="{{.Url}}">{{if .Label}}{{str .Label}}{{else}}link{{end}}</a>{{end}}</li>
 {{end}}</ul></div>
 {{end}}
 {{end}}

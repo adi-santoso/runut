@@ -102,7 +102,10 @@ func toBackup(f backup.File) Backup {
 	return Backup{File: f.Name, SizeBytes: f.SizeBytes, CreatedAt: f.CreatedAt}
 }
 
-func toActivity(a store.ListActivitiesRow, links []Link, people []PersonRef) Activity {
+func toActivity(a store.ListActivitiesRow, links []Link, people []PersonRef, progress []ActivityProgress) Activity {
+	if progress == nil {
+		progress = []ActivityProgress{}
+	}
 	if links == nil {
 		links = []Link{}
 	}
@@ -119,6 +122,7 @@ func toActivity(a store.ListActivitiesRow, links []Link, people []PersonRef) Act
 		CategoryId: a.CategoryID, CategoryName: a.CategoryName, Title: a.Title, Notes: a.Notes,
 		Status: ActivityStatus(a.Status), Deadline: datePtr(a.Deadline), CompletedAt: a.CompletedAt,
 		Tags: tags, Source: string(a.Source), Links: links, People: people,
+		EndDate: datePtr(a.EndDate), SpanEnd: date(a.SpanEnd), SpanDays: max(1, workdays(a.Date, a.SpanEnd)), Progress: progress,
 	}
 	if a.Priority != nil {
 		p := Priority(*a.Priority)

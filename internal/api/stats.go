@@ -164,7 +164,7 @@ func (s *Server) statsSummary(ctx context.Context, p PeriodInfo, prev *PeriodInf
 		}
 		m := int(deref(a.DurationMin))
 		out.Activities.Minutes += m
-		dayOf(a.Date).Activities++
+		dayOf(laterOf(a.Date, from)).Activities++ // multi-hari: dihitung sekali, di hari mulai (atau awal periode)
 		projOf(a.ProjectID, a.ProjectName).Activities++
 		c, ok := byCat[a.CategoryID]
 		if !ok {
@@ -366,4 +366,11 @@ func joinID(parts []string) string {
 		return parts[0] + " dan " + parts[1]
 	}
 	return strings.Join(parts[:len(parts)-1], ", ") + ", dan " + parts[len(parts)-1]
+}
+
+func laterOf(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
 }

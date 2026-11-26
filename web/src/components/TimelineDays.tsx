@@ -22,7 +22,7 @@ export function DayBlock({ day, compact, openPrs }: { day: TimelineDay; compact?
         {day.decisions.map((d) => <DecisionRow key={d.id} d={d} />)}
         {day.activities.length > 0 && (
           <div className="rounded-lg border border-line px-3">
-            <ActivityList items={day.activities} empty="" showDate={false} />
+            <ActivityList items={day.activities} empty="" showDate={false} day={day.date} />
           </div>
         )}
         {day.pull_requests.length > 0 && <PrGroup prs={day.pull_requests} open={openPrs} limit={compact ? 4 : undefined} />}

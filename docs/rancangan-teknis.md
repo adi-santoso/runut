@@ -98,7 +98,7 @@ Konvensi: `id bigint identity`, `created_at`/`updated_at timestamptz`, `deleted_
 ### Pencatatan
 | Tabel | Kolom | Catatan |
 |---|---|---|
-| `activities` | date, start_time?, end_time?, duration_min?, project_id, category_id, title, notes (markdown), status (`todo`/`in_progress`/`blocked`/`done`, default `done`), priority?, deadline?, completed_at?, tags text[], source (`web`/`api`/`claude`/`import`), deleted_at | B1, B3. Bila jam mulai+selesai ada, durasi dihitung otomatis |
+| `activities` | date, start_time?, end_time?, duration_min?, project_id, category_id, title, notes (markdown), status (`todo`/`in_progress`/`blocked`/`done`, default `done`), priority?, deadline?, completed_at?, end_date? (tanggal selesai manual untuk kegiatan beberapa hari), tags text[], source (`web`/`api`/`claude`/`import`), deleted_at | B1, B3. Bila jam mulai+selesai ada, durasi dihitung otomatis |
 | `activity_people` | activity_id, person_id | |
 | `decisions` | date, project_id, title, context, options, decision, rationale, consequences, status (`proposed`/`accepted`/`superseded`), superseded_by_id?, deleted_at | B4 |
 | `decision_people` | decision_id, person_id | |
@@ -111,6 +111,7 @@ Konvensi: `id bigint identity`, `created_at`/`updated_at timestamptz`, `deleted_
 | `pr_reviews` | pr_id, github_review_id (unik), state, submitted_at, comment_count | riwayat tiap review saya |
 | `pr_commits` | pr_id, sha, message_headline, author_login, committed_at, url | daftar commit + link (C1) |
 | `sync_runs` | started_at, finished_at, trigger (`manual`/`jadwal`/`api`), since, until, found, added, updated, error | jejak sync |
+| `activity_progress` | activity_id, date, note, source | catatan progres harian todo multi-hari; progres pertama pada todo `todo` → `in_progress` |
 | `pr_queue` | repo+number (kunci), url, title, author_login, project_id?, kind (`review`/`updated`/`waiting_author`), rereview, since, additions, deletions, changed_files, new_commits, my_last_state, my_last_review_at, pr_updated_at | antrean review PR — snapshot GitHub, ditimpa tiap refresh, **bukan** catatan kerja (tidak masuk statistik/laporan) |
 
 Baris "Review PR (n PR) di project" **tidak disimpan** — dihitung dari `pull_requests` per (tanggal, project), sehingga tidak bisa tidak sinkron.
@@ -124,7 +125,7 @@ Format error: `application/problem+json`. List memakai `?page&per_page`, filter 
 | Meta | `GET /meta` (kategori, project, orang, status, sprint berjalan) · `GET /healthz` |
 | Kegiatan | `GET/POST /activities` · `GET/PATCH/DELETE /activities/{id}` · `POST /activities/{id}/restore` · `POST /activities/{id}/duplicate` |
 | Catat cepat | `POST /quick/parse` (teks → usulan field, untuk preview) · `POST /quick` (parse + simpan) |
-| Todo | `GET /activities?status=open` · `POST /activities/{id}/complete` |
+| Todo | `GET /activities?status=open` · `POST /activities/{id}/complete` · `POST /activities/{id}/progress` · `PUT/DELETE /activities/{id}/progress/{progressId}` |
 | Keputusan | `GET/POST /decisions` · `GET/PATCH/DELETE /decisions/{id}` · `POST /decisions/{id}/restore` |
 | PR | `GET /pull-requests` (filter project/hasil/author/min_round/q, + total) · `GET /pull-requests/{id}` (+ review, commit) · `PATCH /pull-requests/{id}` (catatan, durasi, project) |
 | Sync | `POST /sync/github` `{since?, until?}` · `GET /sync/runs` |
@@ -161,6 +162,12 @@ Dua `search` GraphQL (biaya 1 poin masing-masing), PR draft diabaikan:
 - `is:pr is:open reviewed-by:<login>` → review terakhir saya (APPROVED/CHANGES_REQUESTED/COMMENTED) dibandingkan dengan `headRefOid` (cara PR Monitor). Beda → **Ada update** (`new_commits` = commit setelah commit yang direview; force push → pakai waktu review). Sama + CHANGES_REQUESTED → **Menunggu author**. Sisanya tidak masuk antrean.
 
 Refresh: `POST /pr-queue/refresh` (tombol ↻), otomatis dari dashboard bila snapshot > 2 menit (saat dibuka/fokus, cek tiap menit), dan penjadwal tiap 15 menit di jam sync. Notifikasi PR baru tidak dibuat — sudah ditangani aplikasi PR Monitor.
+
+### 6.1c Todo beberapa hari
+`date` = tanggal mulai. Hari terakhir rentang (`span_end`, fungsi SQL `activity_span_end`) = `end_date` bila diisi; yang `done` → tanggal `completed_at`; yang `in_progress`/`blocked` → minimal hari ini; `todo` belum mulai → hari itu saja; selalu ≥ tanggal progres terakhir. `span_days` = jumlah hari kerja.
+- Filter periode kegiatan memakai **irisan** rentang (`span_end >= from AND date <= to`).
+- Timeline: tampil di setiap hari kerja dalam rentang (+ hari mulai/akhir/hari ber-progres walau akhir pekan), dengan `span_day` dan progres hari itu.
+- Statistik & laporan: dihitung **sekali** per periode, di hari mulai (atau awal periode bila mulai sebelumnya), dengan keterangan "3 hari (24–26 Nov)".
 
 ### 6.2 Catat cepat (B2)
 Pengenal berbasis aturan (bukan AI), di backend:
