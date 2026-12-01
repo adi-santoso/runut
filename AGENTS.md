@@ -9,6 +9,8 @@ dan jangan mengubah Excel lama di `arsip/` (arsip, sudah tidak dipakai).
 Kegiatan yang diminta dicatat user dianggap **sudah selesai** (status `done`); pakai `todo` hanya bila user
 bilang belum dikerjakan. Isi `"source": "claude"` (atau nama AI-mu) pada setiap tulisan.
 
-**Mengubah kode aplikasi**: lihat `README.md` dan `docs/rancangan-teknis.md`. Kode turunan dibuat dengan
-`make gen` (sqlc, oapi-codegen, openapi-typescript) — jangan edit file `*.gen.go` / `schema.gen.ts` manual.
-Pasang ulang layanan setelah perubahan: `make install`.
+**Mengubah kode aplikasi**: baca dulu `docs/konteks-ai.md` (aturan, struktur, konvensi, standar tampilan & motion),
+lalu `README.md` dan `docs/rancangan-teknis.md`. Fitur Catatan dikerjakan bertahap: `docs/catatan/roadmap.md`.
+Kode turunan dibuat dengan `make gen` (sqlc, oapi-codegen, openapi-typescript) — jangan edit file `*.gen.go` /
+`schema.gen.ts` manual. Layanan dipasang ulang dengan `make install` setelah perubahan direview & digabung ke `main`
+(AI yang didelegasikan tidak menjalankannya — lihat `docs/konteks-ai.md` §2).
