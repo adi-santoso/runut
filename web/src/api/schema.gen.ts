@@ -578,6 +578,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pohon Catatan — semua catatan aktif tanpa isi (urut induk, lalu posisi) */
+        get: operations["listNotes"];
+        put?: never;
+        /** Buat catatan (default di akhir akar; `after_id` menaruhnya setelah saudara tertentu) */
+        post: operations["createNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Satu catatan lengkap dengan isi dan breadcrumb (404 bila di sampah) */
+        get: operations["getNote"];
+        put?: never;
+        post?: never;
+        /** Pindahkan catatan beserta seluruh turunannya ke sampah */
+        delete: operations["deleteNote"];
+        options?: never;
+        head?: never;
+        /**
+         * Ubah catatan (wajib menyertakan `version`)
+         * @description `version` harus sama dengan versi catatan sekarang, bila tidak → **409** (`Catatan sudah berubah`).
+         *     Setiap perubahan menaikkan `version` 1 dan memperbarui `updated_at`; PATCH tanpa field isi apa pun
+         *     (hanya `version`/`source`) mengembalikan catatan apa adanya tanpa menaikkan versi.
+         *     - `content` (JSON blok) wajib disertai `content_md` **dan** `content_text` (400 bila tidak).
+         *     - Hanya `content_md` → `content` dikosongkan (NULL) dan `content_text` dibuat server dari Markdown.
+         *     - `icon: ""` menghapus ikon; `project_id: null` mengosongkan project (field tidak dikirim = tidak diubah).
+         */
+        patch: operations["updateNote"];
+        trace?: never;
+    };
+    "/notes/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pindahkan catatan ke induk/posisi lain (400 bila ke dalam turunannya sendiri) */
+        post: operations["moveNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pulihkan catatan dari sampah beserta turunan yang terhapus bersamanya
+         * @description Bila induknya masih di sampah, catatan dipulihkan sebagai akar (posisi paling akhir).
+         */
+        post: operations["restoreNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/search": {
         parameters: {
             query?: never;
@@ -585,7 +667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Cari kegiatan, PR, dan keputusan teknis (semua kata harus cocok) */
+        /** Cari kegiatan, PR, keputusan teknis, dan catatan (semua kata harus cocok) */
         get: operations["search"];
         put?: never;
         post?: never;
@@ -602,7 +684,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Kegiatan & keputusan yang dihapus (dihapus permanen otomatis setelah 30 hari) */
+        /**
+         * Kegiatan, keputusan & catatan yang dihapus (dihapus permanen otomatis setelah 30 hari)
+         * @description Catatan hanya tampil sebagai akar subpohon yang dihapus (`children` = jumlah turunan yang ikut terhapus).
+         */
         get: operations["listTrash"];
         put?: never;
         post?: never;
@@ -622,7 +707,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Hapus permanen satu item dari sampah (tidak bisa dibatalkan) */
+        /**
+         * Hapus permanen satu item dari sampah (tidak bisa dibatalkan)
+         * @description Untuk `note`, id harus akar subpohon yang dihapus (id turunan → 404); seluruh subpohon ikut dihapus permanen.
+         */
         delete: operations["purgeTrash"];
         options?: never;
         head?: never;
@@ -1266,9 +1354,116 @@ export interface components {
             error?: string;
             items: components["schemas"]["PrQueueItem"][];
         };
+        NoteSummary: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description Null = akar
+             */
+            parent_id: number | null;
+            /**
+             * Format: double
+             * @description Urutan di antara saudara
+             */
+            position: number;
+            /** @description Boleh kosong (UI menampilkan "Tanpa judul") */
+            title: string;
+            /** @description Emoji */
+            icon: string | null;
+            /** Format: int64 */
+            project_id: number | null;
+            /** Format: date-time */
+            updated_at: string;
+            has_children: boolean;
+            /** @description Awal teks isi (maks. 140 karakter, dipotong di batas kata) */
+            snippet: string;
+        };
+        NoteBreadcrumb: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            icon: string | null;
+        };
+        Note: components["schemas"]["NoteSummary"] & {
+            /** @description Blok editor (JSON bebas). Null bila isi hanya berasal dari Markdown (tulisan API). */
+            content: {
+                [key: string]: unknown;
+            }[] | null;
+            content_md: string;
+            /** @description Naik 1 tiap perubahan; dipakai di PATCH */
+            version: number;
+            /** @enum {string} */
+            source: "web" | "api" | "claude" | "import";
+            /** Format: date-time */
+            created_at: string;
+            /** @description Leluhur dari akar sampai induk langsung */
+            breadcrumbs: components["schemas"]["NoteBreadcrumb"][];
+        };
+        NoteList: {
+            items: components["schemas"]["NoteSummary"][];
+        };
+        NoteCreate: {
+            /**
+             * Format: int64
+             * @description Kosong/null = akar
+             */
+            parent_id?: number | null;
+            /**
+             * Format: int64
+             * @description Taruh setelah saudara ini (harus satu induk); default paling akhir
+             */
+            after_id?: number;
+            title?: string;
+            icon?: string;
+            /** @description Isi Markdown; `content_text` dibuat server */
+            content_md?: string;
+            /**
+             * @default api
+             * @enum {string}
+             */
+            source: "web" | "api" | "claude";
+        };
+        NotePatch: {
+            /** @description Versi catatan yang diubah (409 bila sudah berbeda) */
+            version: number;
+            title?: string;
+            /** @description Emoji; string kosong menghapus ikon */
+            icon?: string;
+            /** @description Blok editor; wajib disertai content_md dan content_text */
+            content?: {
+                [key: string]: unknown;
+            }[];
+            content_md?: string;
+            content_text?: string;
+            /**
+             * Format: int64
+             * @description `null` mengosongkan project; tidak dikirim = tidak diubah
+             */
+            project_id?: number | null;
+            /** @enum {string} */
+            source?: "web" | "api" | "claude";
+        };
+        NoteMove: {
+            /**
+             * Format: int64
+             * @description Induk baru; kosong/null = akar
+             */
+            parent_id?: number | null;
+            /**
+             * Format: int64
+             * @description Taruh tepat sebelum saudara ini
+             */
+            before_id?: number;
+            /**
+             * Format: int64
+             * @description Taruh tepat setelah saudara ini
+             */
+            after_id?: number;
+        };
         SearchResult: {
             /** @enum {string} */
-            kind: "activity" | "pull_request" | "decision";
+            kind: "activity" | "pull_request" | "decision" | "note";
             /** Format: int64 */
             id: number;
             /** Format: date */
@@ -1279,12 +1474,14 @@ export interface components {
         };
         TrashItem: {
             /** @enum {string} */
-            kind: "activity" | "decision";
+            kind: "activity" | "decision" | "note";
             /** Format: int64 */
             id: number;
             /** Format: date */
             date: string;
             title: string;
+            /** @description Hanya untuk note — jumlah turunan yang ikut terhapus */
+            children?: number | null;
             /** Format: date-time */
             deleted_at: string;
             /** Format: date-time */
@@ -2487,6 +2684,174 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dipindah ke sampah */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotePatch"];
+            };
+        };
+        responses: {
+            /** @description Catatan setelah diubah */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    moveNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteMove"];
+            };
+        };
+        responses: {
+            /** @description Pohon lengkap terbaru */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dipulihkan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     search: {
         parameters: {
             query: {
@@ -2537,7 +2902,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "activity" | "decision";
+                kind: "activity" | "decision" | "note";
                 id: components["parameters"]["Id"];
             };
             cookie?: never;

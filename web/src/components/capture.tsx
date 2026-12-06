@@ -32,6 +32,8 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     } else if (r.kind === 'activity') {
       const a = await unwrap(api.GET('/activities/{id}', { params: { path: { id: r.id } } }))
       setState({ kind: 'activity', editing: a })
+    } else if (r.kind === 'note') {
+      close() // halaman Catatan belum ada di UI (tahap 1B)
     } else {
       const d = await unwrap(api.GET('/decisions/{id}', { params: { path: { id: r.id } } }))
       setState({ kind: 'decision', editing: d })

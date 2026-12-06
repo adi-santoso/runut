@@ -1,0 +1,320 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"catatanku/internal/notes"
+	"catatanku/internal/store"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// snippetLen: panjang maksimum potongan isi di NoteSummary.
+const snippetLen = 140
+
+// NullableInt64 membedakan field yang tidak dikirim (Set=false) dari `null` (Set=true, Value=nil) di body PATCH.
+type NullableInt64 struct {
+	Set   bool
+	Value *int64
+}
+
+func (n *NullableInt64) UnmarshalJSON(b []byte) error {
+	n.Set = true
+	if string(b) == "null" {
+		n.Value = nil
+		return nil
+	}
+	var v int64
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	n.Value = &v
+	return nil
+}
+
+func (n NullableInt64) MarshalJSON() ([]byte, error) {
+	if n.Value == nil {
+		return []byte("null"), nil
+	}
+	return json.Marshal(*n.Value)
+}
+
+// ---------- baca ----------
+
+func (s *Server) noteTree(ctx context.Context, q *store.Queries) (NoteList, error) {
+	rows, err := q.ListNotes(ctx)
+	if err != nil {
+		return NoteList{}, err
+	}
+	return NoteList{Items: mapSlice(rows, toNoteSummary)}, nil
+}
+
+func (s *Server) loadNote(ctx context.Context, q *store.Queries, id int64) (Note, error) {
+	row, err := q.GetNote(ctx, id)
+	if err != nil {
+		return Note{}, err
+	}
+	anc, err := q.NoteAncestors(ctx, id)
+	if err != nil {
+		return Note{}, err
+	}
+	return toNote(row, anc)
+}
+
+func (s *Server) ListNotes(ctx context.Context, _ ListNotesRequestObject) (ListNotesResponseObject, error) {
+	out, err := s.noteTree(ctx, s.q())
+	if err != nil {
+		return nil, err
+	}
+	return ListNotes200JSONResponse(out), nil
+}
+
+func (s *Server) GetNote(ctx context.Context, r GetNoteRequestObject) (GetNoteResponseObject, error) {
+	n, err := s.loadNote(ctx, s.q(), r.Id)
+	if err != nil {
+		return nil, err
+	}
+	return GetNote200JSONResponse(n), nil
+}
+
+// ---------- posisi ----------
+
+// insertPosition menghitung posisi untuk catatan (exclude = catatan yang dipindah, 0 bila baru) di bawah `parent`.
+// Tanpa anchor: paling akhir. Dengan anchor: tepat sebelum/sesudah saudara itu. Bila jarak tetangga terlalu kecil,
+// saudara dinomori ulang (1, 2, 3, …) di transaksi yang sama.
+func insertPosition(ctx context.Context, q *store.Queries, parent *int64, exclude int64, anchor *int64, before bool) (float64, error) {
+	sibs, err := q.ListNoteSiblings(ctx, store.ListNoteSiblingsParams{ParentID: parent, ExcludeID: exclude})
+	if err != nil {
+		return 0, err
+	}
+	idx := len(sibs)
+	if anchor != nil {
+		idx = -1
+		for i, sb := range sibs {
+			if sb.ID == *anchor {
+				idx = i
+				if !before {
+					idx++
+				}
+				break
+			}
+		}
+		if idx < 0 {
+			return 0, badRequest("catatan acuan (before_id/after_id) bukan saudara di induk tujuan")
+		}
+	}
+	positions := make([]float64, len(sibs))
+	for i, sb := range sibs {
+		positions[i] = sb.Position
+	}
+	pos, renumber := notes.PositionAt(positions, idx)
+	if renumber {
+		positions = notes.Renumbered(len(sibs))
+		for i, sb := range sibs {
+			if err := q.SetNotePosition(ctx, store.SetNotePositionParams{ID: sb.ID, Position: positions[i]}); err != nil {
+				return 0, err
+			}
+		}
+		pos, _ = notes.PositionAt(positions, idx)
+	}
+	return pos, nil
+}
+
+func (s *Server) requireParent(ctx context.Context, q *store.Queries, parent *int64) error {
+	if parent == nil {
+		return nil
+	}
+	if _, err := q.GetNote(ctx, *parent); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return badRequest("catatan induk tidak ditemukan")
+		}
+		return err
+	}
+	return nil
+}
+
+// ---------- tulis ----------
+
+func (s *Server) CreateNote(ctx context.Context, r CreateNoteRequestObject) (CreateNoteResponseObject, error) {
+	b := r.Body
+	source := store.EntrySourceApi
+	if b.Source != nil {
+		source = store.EntrySource(*b.Source)
+	}
+	md := deref(b.ContentMd)
+	icon := emptyToNil(b.Icon)
+	var out Note
+	err := s.inTx(ctx, func(q *store.Queries) error {
+		if err := s.requireParent(ctx, q, b.ParentId); err != nil {
+			return err
+		}
+		pos, err := insertPosition(ctx, q, b.ParentId, 0, b.AfterId, false)
+		if err != nil {
+			return err
+		}
+		id, err := q.InsertNote(ctx, store.InsertNoteParams{
+			ParentID: b.ParentId, Position: pos, Title: strings.TrimSpace(deref(b.Title)), Icon: icon,
+			ContentMd: md, ContentText: notes.MarkdownToText(md), Source: source,
+		})
+		if err != nil {
+			return err
+		}
+		out, err = s.loadNote(ctx, q, id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return CreateNote201JSONResponse(out), nil
+}
+
+func (s *Server) UpdateNote(ctx context.Context, r UpdateNoteRequestObject) (UpdateNoteResponseObject, error) {
+	b := r.Body
+	if b.Version < 1 {
+		return nil, badRequest("version wajib diisi (versi catatan yang sedang diubah)")
+	}
+	if b.Content != nil && (b.ContentMd == nil || b.ContentText == nil) {
+		return nil, badRequest("content wajib disertai content_md dan content_text")
+	}
+	if b.ContentText != nil && b.Content == nil {
+		return nil, badRequest("content_text hanya dipakai bersama content; untuk tulisan Markdown cukup kirim content_md")
+	}
+	p := store.UpdateNoteParams{ID: r.Id, Version: int32(b.Version), Title: trimPtr(b.Title), ContentMd: b.ContentMd}
+	switch {
+	case b.Content != nil:
+		raw, err := json.Marshal(*b.Content)
+		if err != nil {
+			return nil, badRequest("content tidak valid: " + err.Error())
+		}
+		p.SetContent, p.Content, p.ContentText = true, raw, b.ContentText
+	case b.ContentMd != nil: // tulisan Markdown (API/Claude): blok dikosongkan, teks polos dibuat server
+		text := notes.MarkdownToText(*b.ContentMd)
+		p.SetContent, p.Content, p.ContentText = true, nil, &text
+	}
+	if b.Icon != nil {
+		p.SetIcon, p.Icon = true, emptyToNil(b.Icon)
+	}
+	if b.ProjectId.Set {
+		p.SetProject, p.ProjectID = true, b.ProjectId.Value
+	}
+	if b.Source != nil {
+		src := store.EntrySource(*b.Source)
+		p.Source = &src
+	}
+	changes := p.Title != nil || p.SetIcon || p.SetContent || p.SetProject
+
+	var out Note
+	err := s.inTx(ctx, func(q *store.Queries) error {
+		if changes {
+			n, err := q.UpdateNote(ctx, p)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				cur, err := q.GetNote(ctx, r.Id)
+				if err != nil {
+					return err // tidak ada / di sampah → 404
+				}
+				return &httpError{status: http.StatusConflict, title: "Catatan sudah berubah",
+					detail: fmt.Sprintf("versi sekarang %d, versi yang dikirim %d", cur.Version, b.Version)}
+			}
+		}
+		var err error
+		out, err = s.loadNote(ctx, q, r.Id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return UpdateNote200JSONResponse(out), nil
+}
+
+func (s *Server) MoveNote(ctx context.Context, r MoveNoteRequestObject) (MoveNoteResponseObject, error) {
+	b := r.Body
+	if b.BeforeId != nil && b.AfterId != nil {
+		return nil, badRequest("isi salah satu: before_id atau after_id")
+	}
+	anchor, before := b.AfterId, false
+	if b.BeforeId != nil {
+		anchor, before = b.BeforeId, true
+	}
+	if anchor != nil && *anchor == r.Id {
+		return nil, badRequest("catatan acuan tidak boleh catatan yang dipindah")
+	}
+	var out NoteList
+	err := s.inTx(ctx, func(q *store.Queries) error {
+		if _, err := q.GetNote(ctx, r.Id); err != nil {
+			return err
+		}
+		if err := s.requireParent(ctx, q, b.ParentId); err != nil {
+			return err
+		}
+		if b.ParentId != nil {
+			rows, err := q.ListNoteParents(ctx)
+			if err != nil {
+				return err
+			}
+			parentOf := make(map[int64]int64, len(rows))
+			for _, x := range rows {
+				parentOf[x.ID] = *x.ParentID
+			}
+			if notes.CreatesCycle(parentOf, r.Id, *b.ParentId) {
+				return badRequest("catatan tidak bisa dipindah ke dalam turunannya sendiri")
+			}
+		}
+		pos, err := insertPosition(ctx, q, b.ParentId, r.Id, anchor, before)
+		if err != nil {
+			return err
+		}
+		if n, err := q.MoveNote(ctx, store.MoveNoteParams{ID: r.Id, ParentID: b.ParentId, Position: pos}); err != nil || n == 0 {
+			if err == nil {
+				err = pgx.ErrNoRows
+			}
+			return err
+		}
+		out, err = s.noteTree(ctx, q)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return MoveNote200JSONResponse(out), nil
+}
+
+func (s *Server) DeleteNote(ctx context.Context, r DeleteNoteRequestObject) (DeleteNoteResponseObject, error) {
+	n, err := s.q().SoftDeleteNoteTree(ctx, r.Id)
+	if err == nil && n == 0 {
+		err = pgx.ErrNoRows
+	}
+	if err != nil {
+		return nil, err
+	}
+	return DeleteNote204Response{}, nil
+}
+
+func (s *Server) RestoreNote(ctx context.Context, r RestoreNoteRequestObject) (RestoreNoteResponseObject, error) {
+	var out Note
+	err := s.inTx(ctx, func(q *store.Queries) error {
+		if err := q.DetachNoteFromTrashedParent(ctx, r.Id); err != nil {
+			return err
+		}
+		n, err := q.RestoreNoteTree(ctx, r.Id)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return pgx.ErrNoRows
+		}
+		out, err = s.loadNote(ctx, q, r.Id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return RestoreNote200JSONResponse(out), nil
+}

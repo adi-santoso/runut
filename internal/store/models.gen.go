@@ -395,6 +395,23 @@ type Link struct {
 	CreatedAt  time.Time
 }
 
+type Note struct {
+	ID          int64
+	ParentID    *int64
+	Position    float64
+	Title       string
+	Icon        *string
+	Content     []byte
+	ContentMd   string
+	ContentText string
+	ProjectID   *int64
+	Version     int32
+	Source      EntrySource
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+}
+
 type Person struct {
 	ID          int64
 	Name        string

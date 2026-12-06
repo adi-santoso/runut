@@ -1,11 +1,13 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"catatanku/internal/backup"
+	"catatanku/internal/notes"
 	"catatanku/internal/sprint"
 	"catatanku/internal/store"
 
@@ -192,4 +194,35 @@ func toPullRequestDetail(p PullRequest, reviews []store.PrReview, commits []stor
 func toSyncRun(r store.SyncRun) SyncRun {
 	return SyncRun{Id: r.ID, Trigger: r.Trigger, Since: datePtr(r.Since), Until: datePtr(r.Until), StartedAt: r.StartedAt,
 		FinishedAt: r.FinishedAt, Found: intPtr(r.Found), Added: intPtr(r.Added), Updated: intPtr(r.Updated), Error: r.Error}
+}
+
+// ---------- catatan ----------
+
+func toNoteSummary(r store.ListNotesRow) NoteSummary {
+	return NoteSummary{Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon,
+		ProjectId: r.ProjectID, UpdatedAt: r.UpdatedAt, HasChildren: r.HasChildren,
+		Snippet: notes.Snippet(r.SnippetSrc, snippetLen)}
+}
+
+func toNote(r store.GetNoteRow, ancestors []store.NoteAncestorsRow) (Note, error) {
+	var content *[]map[string]interface{}
+	if r.Content != nil {
+		var blocks []map[string]interface{}
+		if err := json.Unmarshal(r.Content, &blocks); err != nil {
+			return Note{}, fmt.Errorf("isi catatan %d bukan array blok: %w", r.ID, err)
+		}
+		if blocks == nil {
+			blocks = []map[string]interface{}{}
+		}
+		content = &blocks
+	}
+	return Note{
+		Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon, ProjectId: r.ProjectID,
+		UpdatedAt: r.UpdatedAt, HasChildren: r.HasChildren, Snippet: notes.Snippet(r.ContentText, snippetLen),
+		Content: content, ContentMd: r.ContentMd, Version: int(r.Version), Source: NoteSource(r.Source),
+		CreatedAt: r.CreatedAt,
+		Breadcrumbs: mapSlice(ancestors, func(a store.NoteAncestorsRow) NoteBreadcrumb {
+			return NoteBreadcrumb{Id: a.ID, Title: a.Title, Icon: a.Icon}
+		}),
+	}, nil
 }

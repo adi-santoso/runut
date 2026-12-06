@@ -1,4 +1,4 @@
-// Package trash menghapus permanen kegiatan & keputusan yang sudah di-soft delete.
+// Package trash menghapus permanen kegiatan, keputusan, & catatan yang sudah di-soft delete.
 package trash
 
 import (
@@ -32,6 +32,19 @@ func Purge(ctx context.Context, q *store.Queries, kind string, id int64) error {
 		n, err = q.PurgeDecision(ctx, id)
 		if err == nil && n > 0 {
 			err = q.PurgeLinks(ctx, store.PurgeLinksParams{EntityType: store.LinkEntityDecision, Ids: []int64{id}})
+		}
+	case "note":
+		// Hanya akar subpohon yang dihapus; turunan yang ikut terhapus bersamanya ikut dihapus permanen.
+		var ids []int64
+		if ids, err = q.NoteTrashSubtreeIDs(ctx, id); err != nil || len(ids) == 0 {
+			if err == nil {
+				err = pgx.ErrNoRows
+			}
+			return err
+		}
+		// Catatan yang dihapus di waktu lain tapi masih menunjuk ke subpohon ini menjadi akar (FK).
+		if err = q.OrphanNoteChildren(ctx, ids); err == nil {
+			n, err = q.PurgeNotes(ctx, ids)
 		}
 	default:
 		return pgx.ErrNoRows

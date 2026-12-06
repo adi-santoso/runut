@@ -733,11 +733,121 @@ paths:
               schema: { $ref: "#/components/schemas/PrQueue" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /notes:
+    get:
+      operationId: listNotes
+      tags: [catatan]
+      summary: Pohon Catatan — semua catatan aktif tanpa isi (urut induk, lalu posisi)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoteList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createNote
+      tags: [catatan]
+      summary: Buat catatan (default di akhir akar; `after_id` menaruhnya setelah saudara tertentu)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteCreate" }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/{id}:
+    get:
+      operationId: getNote
+      tags: [catatan]
+      summary: Satu catatan lengkap dengan isi dan breadcrumb (404 bila di sampah)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateNote
+      tags: [catatan]
+      summary: Ubah catatan (wajib menyertakan `version`)
+      description: |
+        `version` harus sama dengan versi catatan sekarang, bila tidak → **409** (`Catatan sudah berubah`).
+        Setiap perubahan menaikkan `version` 1 dan memperbarui `updated_at`; PATCH tanpa field isi apa pun
+        (hanya `version`/`source`) mengembalikan catatan apa adanya tanpa menaikkan versi.
+        - `content` (JSON blok) wajib disertai `content_md` **dan** `content_text` (400 bila tidak).
+        - Hanya `content_md` → `content` dikosongkan (NULL) dan `content_text` dibuat server dari Markdown.
+        - `icon: ""` menghapus ikon; `project_id: null` mengosongkan project (field tidak dikirim = tidak diubah).
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotePatch" }
+      responses:
+        "200":
+          description: Catatan setelah diubah
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteNote
+      tags: [catatan]
+      summary: Pindahkan catatan beserta seluruh turunannya ke sampah
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Dipindah ke sampah }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/{id}/move:
+    post:
+      operationId: moveNote
+      tags: [catatan]
+      summary: Pindahkan catatan ke induk/posisi lain (400 bila ke dalam turunannya sendiri)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteMove" }
+      responses:
+        "200":
+          description: Pohon lengkap terbaru
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoteList" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/{id}/restore:
+    post:
+      operationId: restoreNote
+      tags: [catatan]
+      summary: Pulihkan catatan dari sampah beserta turunan yang terhapus bersamanya
+      description: Bila induknya masih di sampah, catatan dipulihkan sebagai akar (posisi paling akhir).
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Dipulihkan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /search:
     get:
       operationId: search
       tags: [tampilan]
-      summary: Cari kegiatan, PR, dan keputusan teknis (semua kata harus cocok)
+      summary: Cari kegiatan, PR, keputusan teknis, dan catatan (semua kata harus cocok)
       parameters:
         - { name: q, in: query, required: true, schema: { type: string, minLength: 1 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
@@ -753,7 +863,8 @@ paths:
     get:
       operationId: listTrash
       tags: [sampah]
-      summary: Kegiatan & keputusan yang dihapus (dihapus permanen otomatis setelah 30 hari)
+      summary: Kegiatan, keputusan & catatan yang dihapus (dihapus permanen otomatis setelah 30 hari)
+      description: Catatan hanya tampil sebagai akar subpohon yang dihapus (`children` = jumlah turunan yang ikut terhapus).
       responses:
         "200":
           description: OK
@@ -767,8 +878,9 @@ paths:
       operationId: purgeTrash
       tags: [sampah]
       summary: Hapus permanen satu item dari sampah (tidak bisa dibatalkan)
+      description: Untuk `note`, id harus akar subpohon yang dihapus (id turunan → 404); seluruh subpohon ikut dihapus permanen.
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [activity, decision] } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [activity, decision, note] } }
         - { $ref: "#/components/parameters/Id" }
       responses:
         "204": { description: Dihapus permanen }
@@ -1431,11 +1543,98 @@ components:
         error: { type: string, description: Error refresh terakhir (bila gagal) }
         items: { type: array, items: { $ref: "#/components/schemas/PrQueueItem" } }
 
+    NoteSummary:
+      type: object
+      required: [id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet]
+      properties:
+        id: { type: integer, format: int64 }
+        parent_id: { type: integer, format: int64, nullable: true, description: Null = akar }
+        position: { type: number, format: double, description: Urutan di antara saudara }
+        title: { type: string, description: 'Boleh kosong (UI menampilkan "Tanpa judul")' }
+        icon: { type: string, nullable: true, description: Emoji }
+        project_id: { type: integer, format: int64, nullable: true }
+        updated_at: { type: string, format: date-time }
+        has_children: { type: boolean }
+        snippet: { type: string, description: "Awal teks isi (maks. 140 karakter, dipotong di batas kata)" }
+
+    NoteBreadcrumb:
+      type: object
+      required: [id, title, icon]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        icon: { type: string, nullable: true }
+
+    Note:
+      allOf:
+        - $ref: "#/components/schemas/NoteSummary"
+        - type: object
+          required: [content, content_md, version, source, created_at, breadcrumbs]
+          properties:
+            content:
+              type: array
+              nullable: true
+              description: Blok editor (JSON bebas). Null bila isi hanya berasal dari Markdown (tulisan API).
+              items: { type: object, additionalProperties: true }
+            content_md: { type: string }
+            version: { type: integer, description: Naik 1 tiap perubahan; dipakai di PATCH }
+            source: { type: string, enum: [web, api, claude, import] }
+            created_at: { type: string, format: date-time }
+            breadcrumbs:
+              type: array
+              description: Leluhur dari akar sampai induk langsung
+              items: { $ref: "#/components/schemas/NoteBreadcrumb" }
+
+    NoteList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/NoteSummary" } }
+
+    NoteCreate:
+      type: object
+      properties:
+        parent_id: { type: integer, format: int64, nullable: true, description: Kosong/null = akar }
+        after_id: { type: integer, format: int64, description: Taruh setelah saudara ini (harus satu induk); default paling akhir }
+        title: { type: string }
+        icon: { type: string }
+        content_md: { type: string, description: Isi Markdown; `content_text` dibuat server }
+        source: { type: string, enum: [web, api, claude], default: api }
+
+    NotePatch:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, description: Versi catatan yang diubah (409 bila sudah berbeda) }
+        title: { type: string }
+        icon: { type: string, description: Emoji; string kosong menghapus ikon }
+        content:
+          type: array
+          description: Blok editor; wajib disertai content_md dan content_text
+          items: { type: object, additionalProperties: true }
+        content_md: { type: string }
+        content_text: { type: string }
+        project_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: "`null` mengosongkan project; tidak dikirim = tidak diubah"
+          x-go-type: NullableInt64
+          x-go-type-skip-optional-pointer: true
+        source: { type: string, enum: [web, api, claude] }
+
+    NoteMove:
+      type: object
+      properties:
+        parent_id: { type: integer, format: int64, nullable: true, description: Induk baru; kosong/null = akar }
+        before_id: { type: integer, format: int64, description: Taruh tepat sebelum saudara ini }
+        after_id: { type: integer, format: int64, description: Taruh tepat setelah saudara ini }
+
     SearchResult:
       type: object
       required: [kind, id, date, title, subtitle]
       properties:
-        kind: { type: string, enum: [activity, pull_request, decision] }
+        kind: { type: string, enum: [activity, pull_request, decision, note] }
         id: { type: integer, format: int64 }
         date: { type: string, format: date }
         title: { type: string }
@@ -1446,10 +1645,11 @@ components:
       type: object
       required: [kind, id, date, title, deleted_at, purge_at]
       properties:
-        kind: { type: string, enum: [activity, decision] }
+        kind: { type: string, enum: [activity, decision, note] }
         id: { type: integer, format: int64 }
         date: { type: string, format: date }
         title: { type: string }
+        children: { type: integer, nullable: true, description: Hanya untuk note — jumlah turunan yang ikut terhapus }
         deleted_at: { type: string, format: date-time }
         purge_at: { type: string, format: date-time }
 

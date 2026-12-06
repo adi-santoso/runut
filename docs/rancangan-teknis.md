@@ -114,6 +114,11 @@ Konvensi: `id bigint identity`, `created_at`/`updated_at timestamptz`, `deleted_
 | `activity_progress` | activity_id, date, note, source | catatan progres harian todo multi-hari; progres pertama pada todo `todo` → `in_progress` |
 | `pr_queue` | repo+number (kunci), url, title, author_login, project_id?, kind (`review`/`updated`/`waiting_author`), rereview, since, additions, deletions, changed_files, new_commits, my_last_state, my_last_review_at, pr_updated_at | antrean review PR — snapshot GitHub, ditimpa tiap refresh, **bukan** catatan kerja (tidak masuk statistik/laporan) |
 
+### Catatan
+| Tabel | Kolom | Catatan |
+|---|---|---|
+| `notes` | parent_id? (NULL = akar; `parent_id <> id`), position (double, nilai tengah antar saudara), title (boleh kosong), icon? (emoji), content? (jsonb blok editor; NULL bila isi hanya dari Markdown), content_md, content_text (teks polos untuk pencarian), project_id?, version (optimistic concurrency), source, created_at, updated_at, deleted_at | halaman bersarang gaya Notion (§6.7). Indeks `(parent_id, position)` dan `updated_at DESC`, keduanya `WHERE deleted_at IS NULL` |
+
 Baris "Review PR (n PR) di project" **tidak disimpan** — dihitung dari `pull_requests` per (tanggal, project), sehingga tidak bisa tidak sinkron.
 
 ## 5. API (`/api/v1`)
@@ -126,16 +131,17 @@ Format error: `application/problem+json`. List memakai `?page&per_page`, filter 
 | Kegiatan | `GET/POST /activities` · `GET/PATCH/DELETE /activities/{id}` · `POST /activities/{id}/restore` · `POST /activities/{id}/duplicate` |
 | Catat cepat | `POST /quick/parse` (teks → usulan field, untuk preview) · `POST /quick` (parse + simpan) |
 | Todo | `GET /activities?status=open` · `POST /activities/{id}/complete` · `POST /activities/{id}/progress` · `PUT/DELETE /activities/{id}/progress/{progressId}` |
+| Catatan | `GET/POST /notes` · `GET/PATCH/DELETE /notes/{id}` · `POST /notes/{id}/move` · `POST /notes/{id}/restore` (§6.7) |
 | Keputusan | `GET/POST /decisions` · `GET/PATCH/DELETE /decisions/{id}` · `POST /decisions/{id}/restore` |
 | PR | `GET /pull-requests` (filter project/hasil/author/min_round/q, + total) · `GET /pull-requests/{id}` (+ review, commit) · `PATCH /pull-requests/{id}` (catatan, durasi, project) |
 | Sync | `POST /sync/github` `{since?, until?}` · `GET /sync/runs` |
 | Antrean PR | `GET /pr-queue` · `POST /pr-queue/refresh` |
 | Sprint | `GET/POST /sprints` · `PATCH /sprints/{id}` `{…, shift_following}` · `GET /sprints/current` |
 | Master | `GET/POST/PATCH /projects`, `/projects/{id}/repos` · `/categories` · `/people` |
-| Tampilan | `GET /stats/summary` (KPI, per hari/project/kategori/author, ringkasan naratif pribadi & manajemen, pembanding periode sebelumnya) · `GET /timeline` (default 14 hari) · `GET /follow-ups` · `GET /search?q=` |
+| Tampilan | `GET /stats/summary` (KPI, per hari/project/kategori/author, ringkasan naratif pribadi & manajemen, pembanding periode sebelumnya) · `GET /timeline` (default 14 hari) · `GET /follow-ups` · `GET /search?q=` (kegiatan, PR, keputusan, catatan) |
 | Laporan | `GET /reports/{md\|html\|slides\|xlsx}?period=sprint:13&audience=personal\|management[&download=true]` |
 | Pengingat | `GET/PUT /settings/reminder` `{enabled, time}` · `POST /settings/reminder/test` |
-| Sampah | `GET /trash` · `DELETE /trash/{kind}/{id}` (hapus permanen); otomatis bersih setelah 30 hari (bareng backup harian) |
+| Sampah | `GET /trash` · `DELETE /trash/{activity\|decision\|note}/{id}` (hapus permanen); otomatis bersih setelah 30 hari (bareng backup harian). Catatan tampil sebagai akar subpohon + `children` |
 | Sistem | `GET/PATCH /settings` · `POST /backups` · `GET /backups` |
 | Dokumentasi | `GET /api/docs` (Swagger UI / Scalar dari spec yang sama) |
 
@@ -198,6 +204,22 @@ Satu struktur data laporan → empat format:
 - `catatanku install` → salin binary ke `~/Konnco/catatanku/bin/`, tulis plist launchd (RunAtLoad + KeepAlive), log ke `~/Library/Logs/catatanku.log`.
 - Saat start: tunggu PostgreSQL siap (retry), jalankan migrasi, lalu buka port `127.0.0.1:7777`.
 - Konfigurasi lewat env/plist: `DATABASE_URL=postgres:///catatanku?host=/tmp`, `PORT=7777`, `BACKUP_DIR`, `TZ=Asia/Jakarta`.
+
+### 6.7 Catatan
+Halaman bersarang (pohon `parent_id`) dengan isi editor blok. Semua lewat API `tag: catatan`; web dan Claude memakai endpoint yang sama.
+
+**Isi.** Ada tiga salinan: `content` (JSON blok), `content_md` (Markdown), `content_text` (teks polos, dasar pencarian & `snippet` ≤140 karakter dipotong di batas kata).
+- Web mengirim `content` + `content_md` + `content_text` sekaligus (ketiganya wajib bersama; kurang satu → 400). `content_text` tanpa `content` ditolak.
+- API/Claude cukup mengirim `content_md`: server mengosongkan `content` (NULL) dan membuat `content_text` lewat `notes.MarkdownToText` (buang `#`, penanda daftar/checkbox, `**`/`_`/backtick, `[teks](url)` → `teks`, gambar dihapus, isi blok kode dipertahankan).
+- Judul di-`TrimSpace`, boleh kosong. `icon: ""` menghapus ikon; di PATCH, `project_id: null` mengosongkan project sedangkan field yang tidak dikirim tidak diubah (tipe `NullableInt64`).
+
+**Versi.** `PATCH` wajib membawa `version` yang sama dengan versi tersimpan, kalau tidak → **409** (`Catatan sudah berubah`, detail menyebut versi sekarang). UPDATE-nya sendiri bersyarat `WHERE version = $n`, jadi atomik. Perubahan (PATCH berisi field isi, atau `move`) menaikkan `version` 1 dan `updated_at = now()`; PATCH tanpa field isi apa pun mengembalikan catatan apa adanya tanpa naik versi. Hapus/pulihkan tidak mengubah versi.
+
+**Posisi & pindah.** `position` = nilai tengah antara dua tetangga (paling akhir = terakhir + 1, paling awal = pertama − 1). Bila jarak tetangga < 1e-9, saudara dinomori ulang 1, 2, 3, … dalam transaksi yang sama (`notes.PositionAt`/`Renumbered`). `POST /notes/{id}/move` menerima `parent_id` (null = akar) dan salah satu `before_id`/`after_id` (harus saudara di induk tujuan; tanpa keduanya = paling akhir); memindah ke dirinya sendiri atau turunannya → 400 (`notes.CreatesCycle`). Hasilnya pohon lengkap terbaru (`GET /notes` = semua catatan aktif tanpa isi, urut `parent_id, position`, dengan `has_children`).
+
+**Sampah subpohon.** `DELETE` memberi seluruh subpohon aktif `deleted_at` yang sama (satu statement, `now()`). `GET /trash` hanya menampilkan **akar** subpohon (catatan yang induknya tidak ikut terhapus pada `deleted_at` yang sama) dengan `children` = jumlah turunan yang ikut terhapus. Pulihkan (`POST /notes/{id}/restore`) memulihkan catatan itu + turunan ber-`deleted_at` sama; bila induknya masih di sampah, ia jadi akar di posisi paling akhir. Purge (manual `DELETE /trash/note/{id}` atau otomatis 30 hari) hanya menerima akar subpohon (id turunan → 404) dan menghapus permanen seluruh subpohonnya; catatan lain yang dihapus di waktu berbeda tapi masih menunjuk ke subpohon itu dijadikan akar lebih dulu (menjaga FK).
+
+**Pencarian.** `GET /search` menyertakan `kind: note`: semua kata harus cocok di `title || content_text`; `date` = `updated_at::date`; `subtitle` = jalur leluhur ("Proyek › Wawawa") atau "Catatan" untuk akar. Catatan tanpa judul tampil sebagai "Tanpa judul".
 
 ## 7. Migrasi dari Excel (H3)
 `catatanku import-xlsx arsip/work_logs_adi.xlsx`:

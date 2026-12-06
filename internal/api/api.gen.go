@@ -111,6 +111,72 @@ func (e DecisionStatus) Valid() bool {
 	}
 }
 
+// Defines values for NoteSource.
+const (
+	NoteSourceApi    NoteSource = "api"
+	NoteSourceClaude NoteSource = "claude"
+	NoteSourceImport NoteSource = "import"
+	NoteSourceWeb    NoteSource = "web"
+)
+
+// Valid indicates whether the value is a known member of the NoteSource enum.
+func (e NoteSource) Valid() bool {
+	switch e {
+	case NoteSourceApi:
+		return true
+	case NoteSourceClaude:
+		return true
+	case NoteSourceImport:
+		return true
+	case NoteSourceWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteCreateSource.
+const (
+	NoteCreateSourceApi    NoteCreateSource = "api"
+	NoteCreateSourceClaude NoteCreateSource = "claude"
+	NoteCreateSourceWeb    NoteCreateSource = "web"
+)
+
+// Valid indicates whether the value is a known member of the NoteCreateSource enum.
+func (e NoteCreateSource) Valid() bool {
+	switch e {
+	case NoteCreateSourceApi:
+		return true
+	case NoteCreateSourceClaude:
+		return true
+	case NoteCreateSourceWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotePatchSource.
+const (
+	NotePatchSourceApi    NotePatchSource = "api"
+	NotePatchSourceClaude NotePatchSource = "claude"
+	NotePatchSourceWeb    NotePatchSource = "web"
+)
+
+// Valid indicates whether the value is a known member of the NotePatchSource enum.
+func (e NotePatchSource) Valid() bool {
+	switch e {
+	case NotePatchSourceApi:
+		return true
+	case NotePatchSourceClaude:
+		return true
+	case NotePatchSourceWeb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PeriodInfoKind.
 const (
 	PeriodInfoKindCustom PeriodInfoKind = "custom"
@@ -340,6 +406,7 @@ func (e ReviewResult) Valid() bool {
 const (
 	SearchResultKindActivity    SearchResultKind = "activity"
 	SearchResultKindDecision    SearchResultKind = "decision"
+	SearchResultKindNote        SearchResultKind = "note"
 	SearchResultKindPullRequest SearchResultKind = "pull_request"
 )
 
@@ -349,6 +416,8 @@ func (e SearchResultKind) Valid() bool {
 	case SearchResultKindActivity:
 		return true
 	case SearchResultKindDecision:
+		return true
+	case SearchResultKindNote:
 		return true
 	case SearchResultKindPullRequest:
 		return true
@@ -361,6 +430,7 @@ func (e SearchResultKind) Valid() bool {
 const (
 	TrashItemKindActivity TrashItemKind = "activity"
 	TrashItemKindDecision TrashItemKind = "decision"
+	TrashItemKindNote     TrashItemKind = "note"
 )
 
 // Valid indicates whether the value is a known member of the TrashItemKind enum.
@@ -369,6 +439,8 @@ func (e TrashItemKind) Valid() bool {
 	case TrashItemKindActivity:
 		return true
 	case TrashItemKindDecision:
+		return true
+	case TrashItemKindNote:
 		return true
 	default:
 		return false
@@ -421,6 +493,7 @@ func (e GetReportParamsFormat) Valid() bool {
 const (
 	PurgeTrashParamsKindActivity PurgeTrashParamsKind = "activity"
 	PurgeTrashParamsKindDecision PurgeTrashParamsKind = "decision"
+	PurgeTrashParamsKindNote     PurgeTrashParamsKind = "note"
 )
 
 // Valid indicates whether the value is a known member of the PurgeTrashParamsKind enum.
@@ -429,6 +502,8 @@ func (e PurgeTrashParamsKind) Valid() bool {
 	case PurgeTrashParamsKindActivity:
 		return true
 	case PurgeTrashParamsKindDecision:
+		return true
+	case PurgeTrashParamsKindNote:
 		return true
 	default:
 		return false
@@ -677,6 +752,130 @@ type Meta struct {
 	People        []Person           `json:"people"`
 	Projects      []Project          `json:"projects"`
 	Today         openapi_types.Date `json:"today"`
+}
+
+// Note defines model for Note.
+type Note struct {
+	// Breadcrumbs Leluhur dari akar sampai induk langsung
+	Breadcrumbs []NoteBreadcrumb `json:"breadcrumbs"`
+
+	// Content Blok editor (JSON bebas). Null bila isi hanya berasal dari Markdown (tulisan API).
+	Content     *[]map[string]interface{} `json:"content"`
+	ContentMd   string                    `json:"content_md"`
+	CreatedAt   time.Time                 `json:"created_at"`
+	HasChildren bool                      `json:"has_children"`
+
+	// Icon Emoji
+	Icon *string `json:"icon"`
+	Id   int64   `json:"id"`
+
+	// ParentId Null = akar
+	ParentId *int64 `json:"parent_id"`
+
+	// Position Urutan di antara saudara
+	Position  float64 `json:"position"`
+	ProjectId *int64  `json:"project_id"`
+
+	// Snippet Awal teks isi (maks. 140 karakter, dipotong di batas kata)
+	Snippet string     `json:"snippet"`
+	Source  NoteSource `json:"source"`
+
+	// Title Boleh kosong (UI menampilkan "Tanpa judul")
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	// Version Naik 1 tiap perubahan; dipakai di PATCH
+	Version int `json:"version"`
+}
+
+// NoteSource defines model for Note.Source.
+type NoteSource string
+
+// NoteBreadcrumb defines model for NoteBreadcrumb.
+type NoteBreadcrumb struct {
+	Icon  *string `json:"icon"`
+	Id    int64   `json:"id"`
+	Title string  `json:"title"`
+}
+
+// NoteCreate defines model for NoteCreate.
+type NoteCreate struct {
+	// AfterId Taruh setelah saudara ini (harus satu induk); default paling akhir
+	AfterId *int64 `json:"after_id,omitempty"`
+
+	// ContentMd Isi Markdown; `content_text` dibuat server
+	ContentMd *string `json:"content_md,omitempty"`
+	Icon      *string `json:"icon,omitempty"`
+
+	// ParentId Kosong/null = akar
+	ParentId *int64            `json:"parent_id,omitempty"`
+	Source   *NoteCreateSource `json:"source,omitempty"`
+	Title    *string           `json:"title,omitempty"`
+}
+
+// NoteCreateSource defines model for NoteCreate.Source.
+type NoteCreateSource string
+
+// NoteList defines model for NoteList.
+type NoteList struct {
+	Items []NoteSummary `json:"items"`
+}
+
+// NoteMove defines model for NoteMove.
+type NoteMove struct {
+	// AfterId Taruh tepat setelah saudara ini
+	AfterId *int64 `json:"after_id,omitempty"`
+
+	// BeforeId Taruh tepat sebelum saudara ini
+	BeforeId *int64 `json:"before_id,omitempty"`
+
+	// ParentId Induk baru; kosong/null = akar
+	ParentId *int64 `json:"parent_id,omitempty"`
+}
+
+// NotePatch defines model for NotePatch.
+type NotePatch struct {
+	// Content Blok editor; wajib disertai content_md dan content_text
+	Content     *[]map[string]interface{} `json:"content,omitempty"`
+	ContentMd   *string                   `json:"content_md,omitempty"`
+	ContentText *string                   `json:"content_text,omitempty"`
+
+	// Icon Emoji; string kosong menghapus ikon
+	Icon *string `json:"icon,omitempty"`
+
+	// ProjectId `null` mengosongkan project; tidak dikirim = tidak diubah
+	ProjectId NullableInt64    `json:"project_id,omitempty"`
+	Source    *NotePatchSource `json:"source,omitempty"`
+	Title     *string          `json:"title,omitempty"`
+
+	// Version Versi catatan yang diubah (409 bila sudah berbeda)
+	Version int `json:"version"`
+}
+
+// NotePatchSource defines model for NotePatch.Source.
+type NotePatchSource string
+
+// NoteSummary defines model for NoteSummary.
+type NoteSummary struct {
+	HasChildren bool `json:"has_children"`
+
+	// Icon Emoji
+	Icon *string `json:"icon"`
+	Id   int64   `json:"id"`
+
+	// ParentId Null = akar
+	ParentId *int64 `json:"parent_id"`
+
+	// Position Urutan di antara saudara
+	Position  float64 `json:"position"`
+	ProjectId *int64  `json:"project_id"`
+
+	// Snippet Awal teks isi (maks. 140 karakter, dipotong di batas kata)
+	Snippet string `json:"snippet"`
+
+	// Title Boleh kosong (UI menampilkan "Tanpa judul")
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // PeriodInfo defines model for PeriodInfo.
@@ -1103,6 +1302,8 @@ type TimelineDay struct {
 
 // TrashItem defines model for TrashItem.
 type TrashItem struct {
+	// Children Hanya untuk note — jumlah turunan yang ikut terhapus
+	Children  *int               `json:"children,omitempty"`
 	Date      openapi_types.Date `json:"date"`
 	DeletedAt time.Time          `json:"deleted_at"`
 	Id        int64              `json:"id"`
@@ -1311,6 +1512,15 @@ type CreateDecisionJSONRequestBody = DecisionInput
 // UpdateDecisionJSONRequestBody defines body for UpdateDecision for application/json ContentType.
 type UpdateDecisionJSONRequestBody = DecisionInput
 
+// CreateNoteJSONRequestBody defines body for CreateNote for application/json ContentType.
+type CreateNoteJSONRequestBody = NoteCreate
+
+// UpdateNoteJSONRequestBody defines body for UpdateNote for application/json ContentType.
+type UpdateNoteJSONRequestBody = NotePatch
+
+// MoveNoteJSONRequestBody defines body for MoveNote for application/json ContentType.
+type MoveNoteJSONRequestBody = NoteMove
+
 // CreatePersonJSONRequestBody defines body for CreatePerson for application/json ContentType.
 type CreatePersonJSONRequestBody = PersonInput
 
@@ -1424,6 +1634,27 @@ type ServerInterface interface {
 	// GetMeta Data acuan untuk form (kategori, project, orang, sprint berjalan, ringkasan jumlah data)
 	// (GET /meta)
 	GetMeta(w http.ResponseWriter, r *http.Request)
+	// ListNotes Pohon Catatan — semua catatan aktif tanpa isi (urut induk, lalu posisi)
+	// (GET /notes)
+	ListNotes(w http.ResponseWriter, r *http.Request)
+	// CreateNote Buat catatan (default di akhir akar; `after_id` menaruhnya setelah saudara tertentu)
+	// (POST /notes)
+	CreateNote(w http.ResponseWriter, r *http.Request)
+	// DeleteNote Pindahkan catatan beserta seluruh turunannya ke sampah
+	// (DELETE /notes/{id})
+	DeleteNote(w http.ResponseWriter, r *http.Request, id Id)
+	// GetNote Satu catatan lengkap dengan isi dan breadcrumb (404 bila di sampah)
+	// (GET /notes/{id})
+	GetNote(w http.ResponseWriter, r *http.Request, id Id)
+	// UpdateNote Ubah catatan (wajib menyertakan `version`)
+	// (PATCH /notes/{id})
+	UpdateNote(w http.ResponseWriter, r *http.Request, id Id)
+	// MoveNote Pindahkan catatan ke induk/posisi lain (400 bila ke dalam turunannya sendiri)
+	// (POST /notes/{id}/move)
+	MoveNote(w http.ResponseWriter, r *http.Request, id Id)
+	// RestoreNote Pulihkan catatan dari sampah beserta turunan yang terhapus bersamanya
+	// (POST /notes/{id}/restore)
+	RestoreNote(w http.ResponseWriter, r *http.Request, id Id)
 
 	// (GET /people)
 	ListPeople(w http.ResponseWriter, r *http.Request, params ListPeopleParams)
@@ -1472,7 +1703,7 @@ type ServerInterface interface {
 	// GetReport Laporan periode (sprint/bulan/kustom) — Markdown, HTML cetak, HTML presentasi, atau Excel
 	// (GET /reports/{format})
 	GetReport(w http.ResponseWriter, r *http.Request, format GetReportParamsFormat, params GetReportParams)
-	// Search Cari kegiatan, PR, dan keputusan teknis (semua kata harus cocok)
+	// Search Cari kegiatan, PR, keputusan teknis, dan catatan (semua kata harus cocok)
 	// (GET /search)
 	Search(w http.ResponseWriter, r *http.Request, params SearchParams)
 
@@ -1508,7 +1739,7 @@ type ServerInterface interface {
 	// GetTimeline Per hari — kegiatan, review PR, dan keputusan teknis (default 14 hari terakhir)
 	// (GET /timeline)
 	GetTimeline(w http.ResponseWriter, r *http.Request, params GetTimelineParams)
-	// ListTrash Kegiatan & keputusan yang dihapus (dihapus permanen otomatis setelah 30 hari)
+	// ListTrash Kegiatan, keputusan & catatan yang dihapus (dihapus permanen otomatis setelah 30 hari)
 	// (GET /trash)
 	ListTrash(w http.ResponseWriter, r *http.Request)
 	// PurgeTrash Hapus permanen satu item dari sampah (tidak bisa dibatalkan)
@@ -1653,6 +1884,48 @@ func (_ Unimplemented) GetMeta(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListNotes Pohon Catatan — semua catatan aktif tanpa isi (urut induk, lalu posisi)
+// (GET /notes)
+func (_ Unimplemented) ListNotes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateNote Buat catatan (default di akhir akar; `after_id` menaruhnya setelah saudara tertentu)
+// (POST /notes)
+func (_ Unimplemented) CreateNote(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteNote Pindahkan catatan beserta seluruh turunannya ke sampah
+// (DELETE /notes/{id})
+func (_ Unimplemented) DeleteNote(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNote Satu catatan lengkap dengan isi dan breadcrumb (404 bila di sampah)
+// (GET /notes/{id})
+func (_ Unimplemented) GetNote(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateNote Ubah catatan (wajib menyertakan `version`)
+// (PATCH /notes/{id})
+func (_ Unimplemented) UpdateNote(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MoveNote Pindahkan catatan ke induk/posisi lain (400 bila ke dalam turunannya sendiri)
+// (POST /notes/{id}/move)
+func (_ Unimplemented) MoveNote(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestoreNote Pulihkan catatan dari sampah beserta turunan yang terhapus bersamanya
+// (POST /notes/{id}/restore)
+func (_ Unimplemented) RestoreNote(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /people)
 func (_ Unimplemented) ListPeople(w http.ResponseWriter, r *http.Request, params ListPeopleParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1740,7 +2013,7 @@ func (_ Unimplemented) GetReport(w http.ResponseWriter, r *http.Request, format 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// Search Cari kegiatan, PR, dan keputusan teknis (semua kata harus cocok)
+// Search Cari kegiatan, PR, keputusan teknis, dan catatan (semua kata harus cocok)
 // (GET /search)
 func (_ Unimplemented) Search(w http.ResponseWriter, r *http.Request, params SearchParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1806,7 +2079,7 @@ func (_ Unimplemented) GetTimeline(w http.ResponseWriter, r *http.Request, param
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListTrash Kegiatan & keputusan yang dihapus (dihapus permanen otomatis setelah 30 hari)
+// ListTrash Kegiatan, keputusan & catatan yang dihapus (dihapus permanen otomatis setelah 30 hari)
 // (GET /trash)
 func (_ Unimplemented) ListTrash(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -2606,6 +2879,164 @@ func (siw *ServerInterfaceWrapper) GetMeta(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMeta(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotes operation middleware
+func (siw *ServerInterfaceWrapper) ListNotes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNote operation middleware
+func (siw *ServerInterfaceWrapper) CreateNote(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNote(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNote operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNote(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNote operation middleware
+func (siw *ServerInterfaceWrapper) GetNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNote(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNote operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNote(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveNote operation middleware
+func (siw *ServerInterfaceWrapper) MoveNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveNote(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreNote operation middleware
+func (siw *ServerInterfaceWrapper) RestoreNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreNote(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3829,6 +4260,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/pr-queue/refresh", wrapper.RefreshPrQueue)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/notes", wrapper.ListNotes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notes", wrapper.CreateNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/notes/{id}", wrapper.DeleteNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/notes/{id}", wrapper.GetNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/notes/{id}", wrapper.UpdateNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notes/{id}/move", wrapper.MoveNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notes/{id}/restore", wrapper.RestoreNote)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/search", wrapper.Search)
 	})
 	r.Group(func(r chi.Router) {
@@ -4755,6 +5207,290 @@ func (response GetMeta200JSONResponse) VisitGetMetaResponse(w http.ResponseWrite
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotesRequestObject struct {
+}
+
+type ListNotesResponseObject interface {
+	VisitListNotesResponse(w http.ResponseWriter) error
+}
+
+type ListNotes200JSONResponse NoteList
+
+func (response ListNotes200JSONResponse) VisitListNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListNotesdefaultApplicationProblemPlusJSONResponse) VisitListNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNoteRequestObject struct {
+	Body *CreateNoteJSONRequestBody
+}
+
+type CreateNoteResponseObject interface {
+	VisitCreateNoteResponse(w http.ResponseWriter) error
+}
+
+type CreateNote201JSONResponse Note
+
+func (response CreateNote201JSONResponse) VisitCreateNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateNotedefaultApplicationProblemPlusJSONResponse) VisitCreateNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNoteRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type DeleteNoteResponseObject interface {
+	VisitDeleteNoteResponse(w http.ResponseWriter) error
+}
+
+type DeleteNote204Response struct {
+}
+
+func (response DeleteNote204Response) VisitDeleteNoteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteNotedefaultApplicationProblemPlusJSONResponse) VisitDeleteNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNoteRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetNoteResponseObject interface {
+	VisitGetNoteResponse(w http.ResponseWriter) error
+}
+
+type GetNote200JSONResponse Note
+
+func (response GetNote200JSONResponse) VisitGetNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetNotedefaultApplicationProblemPlusJSONResponse) VisitGetNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNoteRequestObject struct {
+	Id   Id `json:"id"`
+	Body *UpdateNoteJSONRequestBody
+}
+
+type UpdateNoteResponseObject interface {
+	VisitUpdateNoteResponse(w http.ResponseWriter) error
+}
+
+type UpdateNote200JSONResponse Note
+
+func (response UpdateNote200JSONResponse) VisitUpdateNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNote409ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNote409ApplicationProblemPlusJSONResponse) VisitUpdateNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateNotedefaultApplicationProblemPlusJSONResponse) VisitUpdateNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveNoteRequestObject struct {
+	Id   Id `json:"id"`
+	Body *MoveNoteJSONRequestBody
+}
+
+type MoveNoteResponseObject interface {
+	VisitMoveNoteResponse(w http.ResponseWriter) error
+}
+
+type MoveNote200JSONResponse NoteList
+
+func (response MoveNote200JSONResponse) VisitMoveNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response MoveNotedefaultApplicationProblemPlusJSONResponse) VisitMoveNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreNoteRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type RestoreNoteResponseObject interface {
+	VisitRestoreNoteResponse(w http.ResponseWriter) error
+}
+
+type RestoreNote200JSONResponse Note
+
+func (response RestoreNote200JSONResponse) VisitRestoreNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RestoreNotedefaultApplicationProblemPlusJSONResponse) VisitRestoreNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5985,6 +6721,27 @@ type StrictServerInterface interface {
 	// GetMeta Data acuan untuk form (kategori, project, orang, sprint berjalan, ringkasan jumlah data)
 	// (GET /meta)
 	GetMeta(ctx context.Context, request GetMetaRequestObject) (GetMetaResponseObject, error)
+	// ListNotes Pohon Catatan — semua catatan aktif tanpa isi (urut induk, lalu posisi)
+	// (GET /notes)
+	ListNotes(ctx context.Context, request ListNotesRequestObject) (ListNotesResponseObject, error)
+	// CreateNote Buat catatan (default di akhir akar; `after_id` menaruhnya setelah saudara tertentu)
+	// (POST /notes)
+	CreateNote(ctx context.Context, request CreateNoteRequestObject) (CreateNoteResponseObject, error)
+	// DeleteNote Pindahkan catatan beserta seluruh turunannya ke sampah
+	// (DELETE /notes/{id})
+	DeleteNote(ctx context.Context, request DeleteNoteRequestObject) (DeleteNoteResponseObject, error)
+	// GetNote Satu catatan lengkap dengan isi dan breadcrumb (404 bila di sampah)
+	// (GET /notes/{id})
+	GetNote(ctx context.Context, request GetNoteRequestObject) (GetNoteResponseObject, error)
+	// UpdateNote Ubah catatan (wajib menyertakan `version`)
+	// (PATCH /notes/{id})
+	UpdateNote(ctx context.Context, request UpdateNoteRequestObject) (UpdateNoteResponseObject, error)
+	// MoveNote Pindahkan catatan ke induk/posisi lain (400 bila ke dalam turunannya sendiri)
+	// (POST /notes/{id}/move)
+	MoveNote(ctx context.Context, request MoveNoteRequestObject) (MoveNoteResponseObject, error)
+	// RestoreNote Pulihkan catatan dari sampah beserta turunan yang terhapus bersamanya
+	// (POST /notes/{id}/restore)
+	RestoreNote(ctx context.Context, request RestoreNoteRequestObject) (RestoreNoteResponseObject, error)
 
 	// (GET /people)
 	ListPeople(ctx context.Context, request ListPeopleRequestObject) (ListPeopleResponseObject, error)
@@ -6033,7 +6790,7 @@ type StrictServerInterface interface {
 	// GetReport Laporan periode (sprint/bulan/kustom) — Markdown, HTML cetak, HTML presentasi, atau Excel
 	// (GET /reports/{format})
 	GetReport(ctx context.Context, request GetReportRequestObject) (GetReportResponseObject, error)
-	// Search Cari kegiatan, PR, dan keputusan teknis (semua kata harus cocok)
+	// Search Cari kegiatan, PR, keputusan teknis, dan catatan (semua kata harus cocok)
 	// (GET /search)
 	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
 
@@ -6069,7 +6826,7 @@ type StrictServerInterface interface {
 	// GetTimeline Per hari — kegiatan, review PR, dan keputusan teknis (default 14 hari terakhir)
 	// (GET /timeline)
 	GetTimeline(ctx context.Context, request GetTimelineRequestObject) (GetTimelineResponseObject, error)
-	// ListTrash Kegiatan & keputusan yang dihapus (dihapus permanen otomatis setelah 30 hari)
+	// ListTrash Kegiatan, keputusan & catatan yang dihapus (dihapus permanen otomatis setelah 30 hari)
 	// (GET /trash)
 	ListTrash(ctx context.Context, request ListTrashRequestObject) (ListTrashResponseObject, error)
 	// PurgeTrash Hapus permanen satu item dari sampah (tidak bisa dibatalkan)
@@ -6811,6 +7568,205 @@ func (sh *strictHandler) GetMeta(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMetaResponseObject); ok {
 		if err := validResponse.VisitGetMetaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotes operation middleware
+func (sh *strictHandler) ListNotes(w http.ResponseWriter, r *http.Request) {
+	var request ListNotesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListNotes(ctx, request.(ListNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotesResponseObject); ok {
+		if err := validResponse.VisitListNotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateNote operation middleware
+func (sh *strictHandler) CreateNote(w http.ResponseWriter, r *http.Request) {
+	var request CreateNoteRequestObject
+
+	var body CreateNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateNote(ctx, request.(CreateNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateNoteResponseObject); ok {
+		if err := validResponse.VisitCreateNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteNote operation middleware
+func (sh *strictHandler) DeleteNote(w http.ResponseWriter, r *http.Request, id Id) {
+	var request DeleteNoteRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteNote(ctx, request.(DeleteNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteNoteResponseObject); ok {
+		if err := validResponse.VisitDeleteNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNote operation middleware
+func (sh *strictHandler) GetNote(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetNoteRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetNote(ctx, request.(GetNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNoteResponseObject); ok {
+		if err := validResponse.VisitGetNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateNote operation middleware
+func (sh *strictHandler) UpdateNote(w http.ResponseWriter, r *http.Request, id Id) {
+	var request UpdateNoteRequestObject
+
+	request.Id = id
+
+	var body UpdateNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateNote(ctx, request.(UpdateNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateNoteResponseObject); ok {
+		if err := validResponse.VisitUpdateNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MoveNote operation middleware
+func (sh *strictHandler) MoveNote(w http.ResponseWriter, r *http.Request, id Id) {
+	var request MoveNoteRequestObject
+
+	request.Id = id
+
+	var body MoveNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MoveNote(ctx, request.(MoveNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MoveNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MoveNoteResponseObject); ok {
+		if err := validResponse.VisitMoveNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreNote operation middleware
+func (sh *strictHandler) RestoreNote(w http.ResponseWriter, r *http.Request, id Id) {
+	var request RestoreNoteRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RestoreNote(ctx, request.(RestoreNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreNoteResponseObject); ok {
+		if err := validResponse.VisitRestoreNoteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7663,125 +8619,149 @@ func (sh *strictHandler) PurgeTrash(w http.ResponseWriter, r *http.Request, kind
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

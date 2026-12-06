@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, Lightbulb, RotateCcw, Trash2 } from 'lucide-react'
+import { CheckCircle2, FileText, Lightbulb, RotateCcw, Trash2 } from 'lucide-react'
 import { api, unwrap, type TrashItem } from '@/api/client'
 import { useApiMutation } from '@/api/hooks'
 import { Button, ErrorText } from '@/components/ui'
@@ -9,6 +9,7 @@ export function Trash() {
   const list = useQuery({ queryKey: ['trash'], queryFn: () => unwrap(api.GET('/trash')) })
   const restore = useApiMutation(async (it: TrashItem) => {
     if (it.kind === 'activity') await unwrap(api.POST('/activities/{id}/restore', { params: { path: { id: it.id } } }))
+    else if (it.kind === 'note') await unwrap(api.POST('/notes/{id}/restore', { params: { path: { id: it.id } } }))
     else await unwrap(api.POST('/decisions/{id}/restore', { params: { path: { id: it.id } } }))
   })
   const purge = useApiMutation((it: TrashItem) =>
@@ -29,11 +30,17 @@ export function Trash() {
         <ul className="card divide-y divide-line">
           {items.map((it) => (
             <li key={`${it.kind}-${it.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
-              {it.kind === 'activity' ? <CheckCircle2 className="h-4 w-4 text-accent2" /> : <Lightbulb className="h-4 w-4 text-warn" />}
+              {it.kind === 'activity' ? (
+                <CheckCircle2 className="h-4 w-4 text-accent2" />
+              ) : it.kind === 'note' ? (
+                <FileText className="h-4 w-4 text-muted" />
+              ) : (
+                <Lightbulb className="h-4 w-4 text-warn" />
+              )}
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{it.title}</div>
                 <div className="text-xs text-muted">
-                  {it.kind === 'activity' ? 'Kegiatan' : 'Keputusan teknis'} · {formatDate(it.date)} · dihapus {formatDateTime(it.deleted_at)} ·{' '}
+                  {it.kind === 'activity' ? 'Kegiatan' : it.kind === 'note' ? (it.children ? `Catatan + ${it.children} turunan` : 'Catatan') : 'Keputusan teknis'} · {formatDate(it.date)} · dihapus {formatDateTime(it.deleted_at)} ·{' '}
                   <span className={daysLeft(it.purge_at) <= 3 ? 'text-bad' : ''}>hilang dalam {daysLeft(it.purge_at)} hari</span>
                 </div>
               </div>

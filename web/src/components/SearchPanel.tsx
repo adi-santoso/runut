@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, GitPullRequest, Lightbulb, Search } from 'lucide-react'
+import { CheckCircle2, FileText, GitPullRequest, Lightbulb, Search } from 'lucide-react'
 import { api, unwrap, type SearchResult } from '@/api/client'
 import { formatDate } from '@/lib'
 
@@ -8,8 +8,9 @@ const icon = {
   activity: <CheckCircle2 className="h-4 w-4 text-accent2" />,
   pull_request: <GitPullRequest className="h-4 w-4 text-accent" />,
   decision: <Lightbulb className="h-4 w-4 text-warn" />,
+  note: <FileText className="h-4 w-4 text-muted" />,
 }
-const kindLabel = { activity: 'Kegiatan', pull_request: 'PR', decision: 'Keputusan' }
+const kindLabel = { activity: 'Kegiatan', pull_request: 'PR', decision: 'Keputusan', note: 'Catatan' }
 
 /** Pencarian global di dalam palet ⌘K: panah atas/bawah + Enter untuk membuka. */
 export function SearchPanel({ onOpen }: { onOpen: (r: SearchResult) => void }) {

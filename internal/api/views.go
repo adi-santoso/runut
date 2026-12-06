@@ -308,7 +308,7 @@ func (s *Server) ListTrash(ctx context.Context, _ ListTrashRequestObject) (ListT
 	}
 	return ListTrash200JSONResponse(mapSlice(rows, func(x store.ListTrashRow) TrashItem {
 		return TrashItem{Kind: TrashItemKind(x.Kind), Id: x.ID, Date: date(x.Date), Title: x.Title,
-			DeletedAt: x.DeletedAt, PurgeAt: x.DeletedAt.Add(trash.Retention)}
+			Children: intPtr(x.Children), DeletedAt: x.DeletedAt, PurgeAt: x.DeletedAt.Add(trash.Retention)}
 	})), nil
 }
 

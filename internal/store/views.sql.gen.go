@@ -23,6 +23,11 @@ const expiredTrash = `-- name: ExpiredTrash :many
 SELECT 'activity'::text AS kind, id FROM activities WHERE deleted_at < $1::timestamptz
 UNION ALL
 SELECT 'decision', id FROM decisions WHERE deleted_at < $1::timestamptz
+UNION ALL
+SELECT 'note', n.id FROM notes n
+WHERE n.deleted_at < $1::timestamptz
+  AND (n.parent_id IS NULL
+       OR NOT EXISTS (SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.deleted_at = n.deleted_at))
 `
 
 type ExpiredTrashRow struct {
@@ -31,6 +36,7 @@ type ExpiredTrashRow struct {
 }
 
 // Item sampah yang lebih lama dari batas (untuk dihapus permanen otomatis).
+// hanya akar subpohon; turunannya ikut terhapus bersama akarnya
 func (q *Queries) ExpiredTrash(ctx context.Context, before time.Time) ([]ExpiredTrashRow, error) {
 	rows, err := q.db.Query(ctx, expiredTrash, before)
 	if err != nil {
@@ -140,11 +146,23 @@ func (q *Queries) ListFollowUpPullRequests(ctx context.Context, since time.Time)
 }
 
 const listTrash = `-- name: ListTrash :many
-SELECT kind, id, date, title, deleted_at FROM (
-    SELECT 'activity'::text AS kind, id, date, title, deleted_at::timestamptz AS deleted_at
+WITH RECURSIVE note_tree AS (
+    SELECT n.id AS root_id, n.id AS id, n.deleted_at FROM notes n WHERE n.deleted_at IS NOT NULL
+    UNION ALL
+    SELECT nt.root_id, c.id, nt.deleted_at FROM note_tree nt JOIN notes c ON c.parent_id = nt.id AND c.deleted_at = nt.deleted_at
+)
+SELECT kind, id, date, title, deleted_at, children FROM (
+    SELECT 'activity'::text AS kind, id, date, title, deleted_at::timestamptz AS deleted_at, NULL::int AS children
     FROM activities WHERE deleted_at IS NOT NULL
     UNION ALL
-    SELECT 'decision', id, date, title, deleted_at FROM decisions WHERE deleted_at IS NOT NULL
+    SELECT 'decision', id, date, title, deleted_at, NULL::int FROM decisions WHERE deleted_at IS NOT NULL
+    UNION ALL
+    SELECT 'note', n.id, n.updated_at::date, coalesce(nullif(n.title, ''), 'Tanpa judul'), n.deleted_at,
+           (SELECT count(*)::int - 1 FROM note_tree nt WHERE nt.root_id = n.id)
+    FROM notes n
+    WHERE n.deleted_at IS NOT NULL
+      AND (n.parent_id IS NULL
+           OR NOT EXISTS (SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.deleted_at = n.deleted_at))
 ) x
 ORDER BY deleted_at DESC, id DESC
 `
@@ -155,8 +173,10 @@ type ListTrashRow struct {
 	Date      time.Time
 	Title     string
 	DeletedAt time.Time
+	Children  *int32
 }
 
+// Catatan: hanya akar subpohon yang dihapus; children = jumlah turunan yang ikut terhapus.
 func (q *Queries) ListTrash(ctx context.Context) ([]ListTrashRow, error) {
 	rows, err := q.db.Query(ctx, listTrash)
 	if err != nil {
@@ -172,6 +192,7 @@ func (q *Queries) ListTrash(ctx context.Context) ([]ListTrashRow, error) {
 			&i.Date,
 			&i.Title,
 			&i.DeletedAt,
+			&i.Children,
 		); err != nil {
 			return nil, err
 		}
@@ -222,6 +243,12 @@ func (q *Queries) PurgeLinks(ctx context.Context, arg PurgeLinksParams) error {
 }
 
 const search = `-- name: Search :many
+WITH RECURSIVE note_path AS (
+    SELECT n.id, NULL::text AS path, n.parent_id AS up FROM notes n WHERE n.deleted_at IS NULL
+    UNION ALL
+    SELECT np.id, coalesce(nullif(p.title, ''), 'Tanpa judul') || coalesce(' › ' || np.path, ''), p.parent_id
+    FROM note_path np JOIN notes p ON p.id = np.up
+)
 SELECT kind, id, date, title, subtitle, url FROM (
     SELECT 'activity'::text AS kind, a.id, a.date, a.title,
            concat_ws(' · ', p.name, c.name, a.status::text)::text AS subtitle, NULL::text AS url
@@ -247,6 +274,13 @@ SELECT kind, id, date, title, subtitle, url FROM (
       AND (d.title || ' ' || coalesce(d.context, '') || ' ' || coalesce(d.options, '') || ' ' ||
            coalesce(d.decision, '') || ' ' || coalesce(d.rationale, '') || ' ' || coalesce(p.name, ''))
           ILIKE ALL ($1::text[])
+    UNION ALL
+    SELECT 'note', n.id, n.updated_at::date, coalesce(nullif(n.title, ''), 'Tanpa judul'),
+           coalesce(np.path, 'Catatan')::text,
+           NULL::text
+    FROM notes n
+    LEFT JOIN note_path np ON np.id = n.id AND np.up IS NULL
+    WHERE n.deleted_at IS NULL AND (n.title || ' ' || n.content_text) ILIKE ALL ($1::text[])
 ) x
 ORDER BY date DESC, id DESC
 LIMIT $2
@@ -267,6 +301,7 @@ type SearchRow struct {
 }
 
 // Pencarian global: setiap kata di `patterns` (sudah berbentuk %kata%) harus cocok.
+// note_path = jalur leluhur catatan ("Proyek › Wawawa"), NULL untuk catatan akar.
 func (q *Queries) Search(ctx context.Context, arg SearchParams) ([]SearchRow, error) {
 	rows, err := q.db.Query(ctx, search, arg.Patterns, arg.Lim)
 	if err != nil {
