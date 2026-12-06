@@ -139,4 +139,5 @@ Buat `docs/catatan/laporan/<tahap>.md` dan commit bersama kodenya:
 | 2026-12-06 | 1D | Istilah dirapikan: kegiatan / keterangan / Catatan (glosarium `konteks-ai.md` §1); pintasan diuji di Chrome & Safari. |
 | 2026-12-06 | 2A | Tanpa kolom alias project: saran mention mencocokkan nama project + `project_repos.pattern`, orang lewat nama + `github_login`. |
 | 2026-12-06 | 2B | Link todo dari catatan relatif (`/catatan/<id>`), dibuka di tab yang sama, ditulis absolut di ekspor laporan. Invarian: selama `md_appendix` ada, `content_md` = isi klien + appendix (termasuk saat "Timpa"). |
+| 2026-12-06 | 1A | `move` tidak menaikkan `version`/`updated_at` (review 1A): versi hanya menjaga isi & judul, mencegah 409 palsu di editor yang terbuka. |
 | 2026-12-06 | 3B | Template bawaan ditandai `builtin_key`; Down migrasi hanya menghapus template bawaan. |

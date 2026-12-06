@@ -223,7 +223,7 @@ func (q *Queries) ListNotes(ctx context.Context) ([]ListNotesRow, error) {
 }
 
 const moveNote = `-- name: MoveNote :execrows
-UPDATE notes SET parent_id = $2, position = $3, version = version + 1, updated_at = now()
+UPDATE notes SET parent_id = $2, position = $3
 WHERE id = $1 AND deleted_at IS NULL
 `
 
@@ -233,6 +233,8 @@ type MoveNoteParams struct {
 	Position float64
 }
 
+// Pindah tidak menaikkan version/updated_at: version menjaga isi & judul, jadi editor yang sedang membuka catatan
+// ini tidak mendapat 409 palsu setelah halamannya di-drag di pohon.
 func (q *Queries) MoveNote(ctx context.Context, arg MoveNoteParams) (int64, error) {
 	result, err := q.db.Exec(ctx, moveNote, arg.ID, arg.ParentID, arg.Position)
 	if err != nil {

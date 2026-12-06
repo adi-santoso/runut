@@ -46,7 +46,7 @@ Endpoint:
 | POST | `/notes/{id}/restore` | `Note`; memulihkan subpohon yang dihapus bersamaan; bila induk masih di sampah → jadi akar (posisi paling akhir) |
 
 Aturan:
-- `version` naik 1 dan `updated_at = now()` pada setiap PATCH/move; PATCH tanpa perubahan apa pun tetap sukses tanpa
+- `version` naik 1 dan `updated_at = now()` pada setiap PATCH yang mengubah isi/judul/ikon/project (`move` tidak — lihat log keputusan roadmap); PATCH tanpa perubahan apa pun tetap sukses tanpa
   menaikkan versi.
 - Posisi: nilai tengah antara tetangga; bila jarak < `1e-9`, normalisasi ulang posisi saudara (1, 2, 3, …) dalam
   transaksi yang sama.

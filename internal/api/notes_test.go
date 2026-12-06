@@ -120,7 +120,7 @@ func TestCatatanPohonSampahDanVersi(t *testing.T) {
 	}
 	gr, _ := s.GetNote(ctx, GetNoteRequestObject{Id: b.Id})
 	ga, _ := s.GetNote(ctx, GetNoteRequestObject{Id: a.Id})
-	if nb, na := Note(gr.(GetNote200JSONResponse)), Note(ga.(GetNote200JSONResponse)); nb.Position >= na.Position || nb.Version != 2 {
+	if nb, na := Note(gr.(GetNote200JSONResponse)), Note(ga.(GetNote200JSONResponse)); nb.Position >= na.Position || nb.Version != 1 {
 		t.Fatalf("urutan/versi setelah pindah: b=%v/v%d a=%v", nb.Position, nb.Version, na.Position)
 	}
 

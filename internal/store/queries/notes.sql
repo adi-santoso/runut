@@ -56,7 +56,9 @@ UPDATE notes SET
 WHERE id = sqlc.arg(id)::bigint AND version = sqlc.arg(version)::int AND deleted_at IS NULL;
 
 -- name: MoveNote :execrows
-UPDATE notes SET parent_id = $2, position = $3, version = version + 1, updated_at = now()
+-- Pindah tidak menaikkan version/updated_at: version menjaga isi & judul, jadi editor yang sedang membuka catatan
+-- ini tidak mendapat 409 palsu setelah halamannya di-drag di pohon.
+UPDATE notes SET parent_id = $2, position = $3
 WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: SetNotePosition :exec
