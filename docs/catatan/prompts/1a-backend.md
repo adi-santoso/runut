@@ -57,6 +57,10 @@ Aturan:
   pada `deleted_at` yang sama). `TrashItem.kind` enum + `note`. Tambahkan `children` (jumlah turunan ikut terhapus)
   bila tidak merusak klien lama (opsional, nullable).
 - Purge `note` (manual & otomatis 30 hari): hapus subpohon permanen. `ExpiredTrash` ikut.
+  - Endpoint purge manual `DELETE /trash/{kind}/{id}` saat ini membatasi parameter path `kind` ke
+    `[activity, decision]` — tambahkan `note` di enum itu juga (bukan hanya di `TrashItem.kind`), lalu tangani
+    `note` di `internal/trash` (purge subpohon). Tanpa ini, hapus permanen catatan dari halaman Sampah gagal 400.
+  - Purge hanya menerima **akar** subpohon yang ada di sampah; id turunan yang ikut terhapus → 404.
 - `Search`: jenis `note` mencocokkan `title || content_text`; `date` = `updated_at::date`; `subtitle` = jalur
   leluhur ("Proyek › Wawawa") atau "Catatan". `SearchResult.kind` enum + `note`.
 

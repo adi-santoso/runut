@@ -26,7 +26,9 @@ terlihat "Catatan terkait".
   refs dari catatan yang sudah ada (boleh lewat kode saat startup sekali, atau SQL regex — pilih dan jelaskan).
 - `GET /notes/mention-suggestions?q=&limit=` → daftar `{kind, id, label, sublabel, icon?}` lintas jenis, maks 5 per
   jenis, diurutkan relevansi; `q` kosong → saran terkini (PR minggu ini, project aktif, kegiatan terbuka, catatan
-  terakhir diubah). Project/orang dicocokkan juga dengan alias/login GitHub.
+  terakhir diubah). Tabel `projects` **tidak punya kolom alias**: project dicocokkan dengan `name` dan pola repo di
+  `project_repos.pattern` (mis. `q=bridge` cocok dengan project yang punya pola `owner/bridge*`); orang dicocokkan
+  dengan `people.name` dan `people.github_login`. Jangan menambah kolom alias di tahap ini.
 - `GET /notes/backlinks?kind=&id=` → `NoteSummary[]` catatan (aktif) yang menyebut entitas itu.
 - `Note` mendapat `backlinks: NoteSummary[]` (catatan lain yang menautkan catatan ini).
 

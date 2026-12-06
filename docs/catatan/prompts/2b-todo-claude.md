@@ -15,7 +15,12 @@ catatan, catatan bisa dikaitkan ke project, dan Claude bisa **menambah isi** cat
   slash command `/todo` yang langsung membuat todo baru dari teks yang diketik.
 - Aksi memanggil `POST /activities` dengan: `status: "todo"`, `title` = teks blok, `date` = hari ini, kategori default
   ("Lainnya" — gunakan logika yang sama dengan form), `project_id` = project catatan bila ada, `notes`:
-  "Dari catatan: <judul>", `links`: tautan ke `/catatan/<id>`, `source: "web"`.
+  "Dari catatan: <judul>", `links`: `[{url: "/catatan/<id>", label: "Catatan: <judul>"}]`, `source: "web"`.
+- **Tautan internal** (url diawali `/`, bukan `//`): saat ini semua link kegiatan/keputusan dirender sebagai
+  `<a target="_blank">` (`ActivityList.tsx`, dll.). Ubah supaya tautan internal memakai navigasi router di tab yang
+  sama (tutup dialog bila perlu); tautan eksternal tetap tab baru. Di ekspor laporan (md/html/slides/xlsx),
+  tautan internal ditulis absolut dengan basis `http://localhost:7777`. Tambahkan fungsi kecil
+  `isInternalLink` (TS) dan padanannya di Go (dengan tes).
 - Blok diganti menjadi checklist yang isinya **chip mention kegiatan** (`catatanku://activity/<id>`); kotak centang
   blok itu tersinkron dua arah dengan status todo: dicentang → `POST /activities/{id}/complete`; dibuka lagi →
   ubah status ke `todo` (GET lalu PUT objek lengkap, sesuai aturan API). Status dari tempat lain (halaman Todo,
@@ -39,6 +44,13 @@ catatan, catatan bisa dikaitkan ke project, dan Claude bisa **menambah isi** cat
   dokumen, lalu disimpan dengan PATCH berisi `content` + flag `merge_appendix: true` yang mengosongkan appendix
   (hanya bila `version` cocok). Blok yang baru masuk disorot sebentar (latar `accent2/10` memudar 1,5 s) dengan
   label kecil "ditambahkan oleh Claude" bila `source` = claude.
+- **Invarian appendix** (wajib, diberi tes): selama `md_appendix` tidak kosong, `content_md` dan `content_text`
+  yang disimpan server **selalu** = isi dari klien + `md_appendix`. Jadi PATCH ber-`content` **tanpa**
+  `merge_appendix` (termasuk "Timpa dengan versiku" pada banner konflik) tidak menghapus tambahan Claude: server
+  menyambung ulang `md_appendix` ke `content_md`/`content_text`, appendix tetap tersimpan, dan web akan
+  menggabungkannya lagi saat catatan dibuka/dimuat ulang. Hanya PATCH dengan `merge_appendix: true` (dan `version`
+  cocok) yang mengosongkan appendix, karena saat itu isinya sudah ada di `content` klien.
+- Setelah "Muat versi terbaru" pada konflik akibat append, web langsung menjalankan alur gabung appendix di atas.
 - Skill `tracker-aktivitas`: perbarui bagian Catatan — utamakan `append` untuk menambah (notulen, ringkasan,
   daftar tindakan), pakai format mention `catatanku://…` untuk menyebut PR/project/orang (ambil id dari `/meta`,
   `/pull-requests`, dll.), dan contoh "buat notulen meeting X di bawah catatan Y".
@@ -47,9 +59,13 @@ catatan, catatan bisa dikaitkan ke project, dan Claude bisa **menambah isi** cat
 Upload, template, riwayat versi.
 
 ## Kriteria selesai
-- Kriteria umum roadmap; tes Go untuk append (urutan, refs, `content_text`, versi, konflik `merge_appendix`).
+- Kriteria umum roadmap; tes Go untuk append (urutan, refs, `content_text`, versi, konflik `merge_appendix`,
+  invarian appendix saat PATCH tanpa `merge_appendix`) dan untuk `isInternalLink` versi Go.
+- Klik tautan "Catatan: …" di daftar kegiatan membuka catatan di tab yang sama; laporan Markdown menampilkan URL
+  absolut.
 - Skenario manual `[UJI]`: ubah 2 checklist jadi todo → muncul di halaman Todo & dashboard; selesaikan satu dari
   halaman Todo → kembali ke catatan, centang ikut; buka lagi dari catatan → todo terbuka lagi; set project &
   filter pohon; `curl` append dua kali saat catatan tertutup lalu buka → isi tergabung, format lama utuh, sorotan
-  muncul; append saat catatan sedang terbuka → banner konflik dari 1B/1C bekerja tanpa kehilangan isi.
+  muncul; append saat catatan sedang terbuka → banner konflik dari 1B/1C bekerja tanpa kehilangan isi, dan pilih
+  "Timpa dengan versiku" → `GET /notes/{id}` lewat curl tetap memuat teks tambahan Claude di `content_md`.
 - Laporan `docs/catatan/laporan/2b.md`. Commit di `catatan-2b`. Jangan merge, push, atau `make install`.

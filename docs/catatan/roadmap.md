@@ -114,3 +114,8 @@ Buat `docs/catatan/laporan/<tahap>.md` dan commit bersama kodenya:
 | Tanggal | Tahap | Keputusan |
 |---|---|---|
 | 2026-12-01 | — | Roadmap dibuat; keputusan awal seperti tabel di atas. |
+| 2026-12-06 | 1A | Enum `kind` di path `DELETE /trash/{kind}/{id}` ikut ditambah `note`; purge hanya menerima akar subpohon. |
+| 2026-12-06 | 1D | Istilah dirapikan: kegiatan / keterangan / Catatan (glosarium `konteks-ai.md` §1); pintasan diuji di Chrome & Safari. |
+| 2026-12-06 | 2A | Tanpa kolom alias project: saran mention mencocokkan nama project + `project_repos.pattern`, orang lewat nama + `github_login`. |
+| 2026-12-06 | 2B | Link todo dari catatan relatif (`/catatan/<id>`), dibuka di tab yang sama, ditulis absolut di ekspor laporan. Invarian: selama `md_appendix` ada, `content_md` = isi klien + appendix (termasuk saat "Timpa"). |
+| 2026-12-06 | 3B | Template bawaan ditandai `builtin_key`; Down migrasi hanya menghapus template bawaan. |

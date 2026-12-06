@@ -17,6 +17,14 @@ teknis, laporan sprint/bulan, dan (sedang dibangun) **Catatan** gaya Notion. Sat
 - Bahasa UI, data, pesan error, komentar kode, dan pesan commit: **Indonesia**. Nama identifier kode: Inggris.
 - Pengguna sangat peduli tampilan: **semua interaksi harus halus** (lihat §6) dan rapi di tema terang/gelap.
 
+**Glosarium** (istilah "catatan" dipakai untuk beberapa hal — jangan tertukar):
+
+| Istilah | Arti | Di kode |
+|---|---|---|
+| **Kegiatan** | satu entri log kerja non-PR (termasuk todo); perintah user "catat …" membuat ini | `activities` |
+| **Keterangan** | kolom teks Markdown pada kegiatan (di UI lama kadang disebut "catatan") | `activities.notes` |
+| **Catatan** | fitur halaman bersarang gaya Notion (roadmap `docs/catatan/`); "buat catatan …" | `notes` |
+
 ## 2. Aturan yang tidak boleh dilanggar
 
 1. **Data hanya lewat API** `/api/v1`. Jangan pernah INSERT/UPDATE/DELETE langsung ke database untuk data user

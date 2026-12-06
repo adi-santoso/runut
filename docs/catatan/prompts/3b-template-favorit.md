@@ -20,6 +20,11 @@ Membuat catatan rutin jadi cepat (template) dan catatan penting mudah dijangkau 
   3. **Desain teknis / RFC** — Latar belakang, Tujuan & non-tujuan, Opsi, Usulan, Risiko, Rencana rilis.
   4. **Analisa insiden** — Ringkasan, Dampak, Kronologi, Akar masalah, Perbaikan, Pencegahan.
   5. **Catatan harian** — Fokus hari ini, Catatan, Besok.
+- Template bawaan ditandai kolom `notes.builtin_key text NULL UNIQUE` (mis. `notulen`, `satu-satu`, `rfc`,
+  `insiden`, `harian`); template buatan user (dari "Jadikan template") memakai `builtin_key` NULL.
+  `-- +goose Down`: hapus **hanya** baris dengan `builtin_key IS NOT NULL`, lalu drop kolom-kolom baru. Template
+  buatan user tetap ada sebagai catatan biasa (karena `is_template` ikut di-drop) — tulis konsekuensi ini sebagai
+  komentar di migrasi dan di laporan. Seed memakai `ON CONFLICT (builtin_key) DO NOTHING`.
 - Variabel di judul & isi: `{{tanggal}}` (mis. "Senin, 1 Desember 2026"), `{{tanggal_pendek}}` (1 Des 2026),
   `{{sprint}}` ("Sprint 13"), `{{judul_induk}}`. Diganti **di server** saat `POST /notes {template_id, parent_id}`
   (pada `content_md` dan pada teks di dalam `content` JSON). Fungsi penggantian diberi tes.

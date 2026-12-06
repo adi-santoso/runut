@@ -18,14 +18,19 @@ Menyambungkan Catatan ke seluruh aplikasi dan menyelesaikan tingkat 1 dengan pol
 3. **Menu ⋯ halaman** (di header): Salin tautan, Salin sebagai Markdown, Unduh `.md` (nama file dari judul),
    Pindahkan ke… (dialog pemilih induk dengan pencarian), Hapus. Umpan balik lewat toast ("Tersalin").
 4. **Pintasan** (tampilkan di tooltip & di bagian bawah panel pohon dalam teks kecil): ⌘\\ panel pohon,
-   ⌘⇧L salin tautan, Enter/↓ dari judul ke editor. Pastikan tidak bentrok dengan pintasan browser/BlockNote.
+   ⌘⇧L salin tautan, Enter/↓ dari judul ke editor. Pastikan tidak bentrok dengan pintasan browser/BlockNote —
+   perhatikan ⌘⇧L di Safari (tampilkan sidebar) dan ⌘⇧C di Chrome (inspect). Uji di Chrome & Safari; bila
+   bentrok, pilih kombinasi lain dan catat alasannya di laporan.
 5. **Skill Claude** `.claude/skills/tracker-aktivitas/SKILL.md`: bagian baru "Catatan" — kapan dipakai (user bilang
    "buat catatan …", "tulis di catatan X", "baca catatan X"; **bukan** "catat …" yang berarti kegiatan), resep
    `curl` untuk daftar, baca (`content_md`), buat (`content_md`), ubah (PATCH dengan `version`, tangani 409 dengan
    GET ulang). Tambah pemicu di `description` frontmatter. Peringatan: PATCH `content_md` mengganti seluruh isi
    (format kaya bisa hilang) — tahap 2B akan menambah endpoint tambah-isi.
 6. **Dokumentasi**: `docs/fitur.md` bagian baru "J. Catatan" (status ✅ untuk tingkat 1), `README.md` fitur singkat,
-   `docs/rancangan-teknis.md` bila ada yang berubah.
+   `docs/rancangan-teknis.md` bila ada yang berubah. Rapikan istilah di `docs/fitur.md` bagian B: kalimat
+   "Satu catatan = satu kegiatan non-PR" diganti memakai kata **kegiatan**, dan field "catatan (markdown)" disebut
+   **keterangan** — supaya "Catatan" hanya berarti fitur halaman (lihat glosarium `docs/konteks-ai.md` §1).
+   Jangan mengganti label UI yang sudah ada tanpa menyebutnya di laporan.
 7. **Audit kehalusan** seluruh fitur tingkat 1 memakai standar `docs/konteks-ai.md` §6 — perbaiki temuan
    (lompatan layout, fokus keyboard tak terlihat, transisi kasar, kontras tema gelap, teks terpotong, state kosong).
    Catat daftar temuan & perbaikannya di laporan.
