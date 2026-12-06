@@ -1,7 +1,21 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "dev-api", "runtimeExecutable": "make", "runtimeArgs": ["dev-api"], "port": 7778 },
-    { "name": "web-dev", "runtimeExecutable": "make", "runtimeArgs": ["dev-web"], "port": 5173 }
+    {
+      "name": "dev-api",
+      "runtimeExecutable": "make",
+      "runtimeArgs": [
+        "dev-api"
+      ],
+      "port": 7778
+    },
+    {
+      "name": "web-dev",
+      "runtimeExecutable": "make",
+      "runtimeArgs": [
+        "dev-web"
+      ],
+      "port": 5173
+    }
   ]
 }

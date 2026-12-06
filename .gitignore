@@ -10,3 +10,4 @@
 /web/tsconfig.tsbuildinfo
 /.dev/
 /uploads/
+/.claude/worktrees/
