@@ -8,3 +8,5 @@
 *.xlsx
 .env
 /web/tsconfig.tsbuildinfo
+/.dev/
+/uploads/

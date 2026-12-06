@@ -69,7 +69,7 @@ catatanku/                      ← repo git (baru di-init)
 ├─ AGENTS.md  Makefile  README.md
 ```
 
-Perintah `make`: `dev` (Go :7777 + Vite :5173 dengan proxy `/api`), `gen` (sqlc + oapi-codegen + tipe TS), `build` (web lalu binary ke `bin/catatanku`), `install` (build + pasang launchd), `test`.
+Perintah `make`: `dev` (Go :7778 + Vite :5173 dengan proxy `/api`, memakai salinan DB `catatanku_dev`, scheduler mati; port & DB per worktree lewat `.dev/env` dari `dev-setup`), `dev-db`/`dev-db-reset`/`dev-db-drop` (`scripts/dev-db.sh`), `gen` (sqlc + oapi-codegen + tipe TS), `build` (web lalu binary ke `bin/catatanku`), `install` (build + pasang launchd), `test`.
 
 ## 4. Skema database
 
@@ -209,7 +209,7 @@ Satu struktur data laporan → empat format:
 
 ## 8. Pengujian
 - Go unit test: `quickparse`, perhitungan sprint (termasuk geser), pemetaan hasil/ronde review (fixture JSON GraphQL), ringkasan naratif.
-- Integration test terhadap DB `catatanku_test` (dibuat & dihapus otomatis).
+- Integration test terhadap `<DB dev>_test` (`make test`; dibuat oleh `scripts/dev-db.sh`, migrasi dijalankan oleh tes).
 - Frontend: Vitest untuk util; uji asap manual di browser per milestone.
 
 ## 9. Tahapan pengerjaan
@@ -223,6 +223,6 @@ Satu struktur data laporan → empat format:
 ## 10. Keputusan kecil yang saya ambil (bisa diubah)
 - Port **7777**, hanya `127.0.0.1`, tanpa token.
 - Kode aplikasi tinggal di folder `catatanku` ini (di-init sebagai repo git). Sejak M4 Excel lama ada di `arsip/` (tidak di-commit) dan skill memakai API.
-- `make dev` memakai port 7778 untuk API agar tidak bentrok dengan layanan di 7777.
+- `make dev` memakai port 7778 untuk API agar tidak bentrok dengan layanan di 7777, dan **salinan** database (`catatanku_dev`) dengan scheduler mati (`CATATANKU_SCHEDULER=off`), supaya migrasi branch & data uji tidak pernah menyentuh data asli.
 - `terminal-notifier` di-install lewat Homebrew untuk notifikasi yang bisa diklik.
 - Laporan HTML presentasi dibuat di backend (bukan di browser) supaya Claude juga bisa memintanya lewat API.

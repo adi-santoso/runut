@@ -13,6 +13,10 @@ type Config struct {
 	DatabaseURL string
 	BackupDir   string
 	Location    *time.Location
+	// Scheduler menjalankan pekerjaan berkala (backup, sync GitHub, antrean PR, pengingat, sampah).
+	// Dimatikan di mode dev (CATATANKU_SCHEDULER=off) supaya salinan database tidak sync ke GitHub dan
+	// tidak mengirim notifikasi ganda.
+	Scheduler bool
 }
 
 func Load() (Config, error) {
@@ -26,6 +30,7 @@ func Load() (Config, error) {
 		DatabaseURL: env("DATABASE_URL", "postgres:///catatanku?host=/tmp"),
 		BackupDir:   env("CATATANKU_BACKUP_DIR", filepath.Join(home, "Konnco", "catatanku", "backup")),
 		Location:    loc,
+		Scheduler:   env("CATATANKU_SCHEDULER", "on") != "off",
 	}, nil
 }
 

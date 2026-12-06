@@ -77,7 +77,7 @@ Editor blok, pencarian ⌘/, halaman Sampah, ekspor, mention, upload.
 ## Kriteria selesai
 - Kriteria umum roadmap (gen/tes/tsc/build, console bersih, tema terang/gelap/system, reduced motion, lebar 1280 &
   900px) terpenuhi. Halaman lain tidak membawa chunk Catatan (cek output `vite build`).
-- Skenario manual di :5173 dengan data `[UJI]`: buat 5 catatan, susun 3 level dengan drag, ganti nama inline, ubah
+- Skenario manual di port web worktree dengan data `[UJI]`: buat 5 catatan, susun 3 level dengan drag, ganti nama inline, ubah
   ikon & judul, refresh → semua bertahan; hapus + Batalkan; tutup/buka panel dengan ⌘\\; mode laci di lebar sempit.
 - Laporan `docs/catatan/laporan/1b.md` (sertakan 3–4 screenshot terang & gelap bila bisa, simpan di
   `docs/catatan/laporan/img/`). Commit di `catatan-1b`. Jangan merge, push, atau `make install`.

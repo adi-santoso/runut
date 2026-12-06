@@ -149,12 +149,16 @@ func serve(ctx context.Context, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
-	go (&scheduler.Scheduler{
-		Backups: bk, Sprints: sprints, Loc: cfg.Location, BackupAt: "03:00",
-		Sync: syncer, SyncEvery: 2 * time.Hour, SyncFrom: "08:00", SyncTo: "19:00",
-		Queue: queue, QueueEvery: 15 * time.Minute,
-		AppURL: "http://" + cfg.Addr,
-	}).Run(ctx)
+	if cfg.Scheduler {
+		go (&scheduler.Scheduler{
+			Backups: bk, Sprints: sprints, Loc: cfg.Location, BackupAt: "03:00",
+			Sync: syncer, SyncEvery: 2 * time.Hour, SyncFrom: "08:00", SyncTo: "19:00",
+			Queue: queue, QueueEvery: 15 * time.Minute,
+			AppURL: "http://" + cfg.Addr,
+		}).Run(ctx)
+	} else {
+		slog.Info("scheduler dimatikan (CATATANKU_SCHEDULER=off)")
+	}
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() {

@@ -77,12 +77,33 @@ Setiap branch dibuat dari `main` **setelah** tahap sebelumnya digabung. Jangan m
 
 ## Alur kerja delegasi
 
-1. User menempelkan isi `docs/catatan/prompts/<tahap>.md` ke AI pelaksana (dijalankan di folder repo ini).
-2. AI pelaksana bekerja di branch tahap itu, commit, menulis laporan serah terima, **tidak** merge/push/`make install`.
-3. User meminta Claude mereview branch tersebut (diff terhadap `main`, menjalankan tes/build, mencoba UI).
-4. Temuan dikembalikan ke AI pelaksana sebagai prompt perbaikan, atau diperbaiki langsung; lalu digabung ke `main`
-   (`git merge --ff-only`) dan `make install`.
-5. Keputusan baru dicatat di §Log keputusan di bawah.
+Claude bertindak sebagai **orkestrator**: memecah tahap, mendelegasikan ke agen (model dipilih per tahap), mereview,
+memperbaiki atau mengembalikan temuan, lalu menggabungkan.
+
+1. Orkestrator menjalankan agen pelaksana di **git worktree sendiri** dengan isi `docs/catatan/prompts/<tahap>.md`
+   (bisa dipecah jadi bagian backend/frontend) ditambah nama, port, dan branch dari tabel di bawah.
+2. Agen pertama-tama menjalankan `make dev-setup …` (salinan DB, `.dev/env`), lalu bekerja di branch tahap itu,
+   commit, menulis laporan serah terima, **tidak** merge/push/`make install`, dan tidak menyentuh DB `catatanku`.
+3. Orkestrator mereview branch (diff terhadap `main`, `make gen` ulang tanpa diff, `make test`, `tsc`, `build`,
+   mencoba UI di salinan DB-nya sendiri).
+4. Temuan kecil diperbaiki langsung, temuan besar dikembalikan ke agen yang sama; lalu digabung ke `main`
+   (`--ff-only`, atau merge biasa bila dua jalur paralel harus disatukan — konflik `openapi.yaml` diselesaikan lalu
+   `make gen` ulang). Salinan DB tahap itu dihapus (`scripts/dev-db.sh drop catatanku_dev_<nama>`).
+5. `make install` (migrasi ke data asli + ganti layanan :7777) hanya **setelah user setuju**, di akhir tiap tingkat.
+6. Keputusan baru dicatat di §Log keputusan di bawah.
+
+### Jalur paralel & port
+
+Backend dikerjakan satu tahap di depan frontend; frontend tetap berurutan (semua menyentuh editor/header yang sama).
+Nomor migrasi tetap seperti prompt (`00004`…`00009`), jadi dua jalur tidak bentrok nomor.
+
+| Jalur | Isi | `API_PORT` / `WEB_PORT` | DB (`NAMA`) |
+|---|---|---|---|
+| review (checkout utama) | orkestrator mencoba hasil gabungan | 7778 / 5173 | `catatanku_dev` |
+| frontend | 1B, 1C, 1D, 2A-fe, 2B-fe, 3A-fe, 3B-fe, 3C-fe | 7781 / 5181 | `catatanku_dev_<tahap>` |
+| backend | 1A, 2A-be, 3A-be, 2B-be, 3B-be, 3C-be | 7782 / 5182 | `catatanku_dev_<tahap>` |
+
+Port `:5173`/`:7778` yang disebut di prompt berarti port worktree masing-masing (`.dev/env`).
 
 ## Serah terima (wajib di akhir setiap tahap)
 
@@ -93,8 +114,8 @@ Buat `docs/catatan/laporan/<tahap>.md` dan commit bersama kodenya:
 ## Ringkasan            — 3–6 poin apa yang dibangun
 ## Perubahan            — daftar file penting + alasan singkat (spec, migrasi, handler, komponen)
 ## Dependensi baru      — nama@versi, ukuran (gzip) & alasan; atau "tidak ada"
-## Cara mencoba         — langkah manual di :5173 untuk memeriksa setiap kriteria
-## Hasil verifikasi     — keluaran ringkas go test / tsc / build; apa yang dicek di tema terang/gelap/reduced motion
+## Cara mencoba         — langkah manual di port web worktree untuk memeriksa setiap kriteria
+## Hasil verifikasi     — keluaran ringkas make test / tsc / build; apa yang dicek di tema terang/gelap/reduced motion
 ## Menyimpang dari prompt — apa & kenapa (atau "tidak ada")
 ## Belum selesai / risiko — jujur; termasuk bug yang diketahui
 ## Data uji             — apa yang dibuat & sudah dihapus
@@ -102,7 +123,7 @@ Buat `docs/catatan/laporan/<tahap>.md` dan commit bersama kodenya:
 
 ## Kriteria umum (semua tahap)
 
-- `make gen` bersih (tidak ada diff tersisa setelah dijalankan ulang), `go test ./...`, `npx tsc -b --noEmit`,
+- `make gen` bersih (tidak ada diff tersisa setelah dijalankan ulang), `make test`, `npx tsc -b --noEmit`,
   `npm run build` lolos.
 - Tidak ada error/warning baru di console browser.
 - Standar kehalusan & tema di `docs/konteks-ai.md` §6 terpenuhi.

@@ -80,8 +80,8 @@ sampah subpohon). Jangan ubah skill Claude dulu (tahap 1D).
 UI apa pun; mention; upload; template; riwayat versi.
 
 ## Kriteria selesai
-- `make gen`, `go test ./...` lolos; tes baru untuk fungsi di `internal/notes`.
-- Uji manual dengan `make dev-api` (port 7778) + `curl`/`jq`, data berawalan `[UJI]`: buat akar + 2 anak + cucu,
+- `make gen`, `make test` lolos; tes baru untuk fungsi di `internal/notes`.
+- Uji manual dengan `make dev-api` (port `API_PORT` dari `.dev/env`) + `curl`/`jq`, data berawalan `[UJI]`: buat akar + 2 anak + cucu,
   pindah (termasuk percobaan siklus → 400), PATCH dengan versi salah → 409, PATCH Markdown saja → `content` null &
   `content_text` benar, hapus akar → sampah menampilkan 1 item, pulihkan → subpohon kembali, cari kata dari isi,
   purge. Tempel ringkasan perintah + hasil di laporan, lalu pastikan data uji sudah dihapus permanen.

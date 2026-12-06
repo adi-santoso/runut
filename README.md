@@ -14,9 +14,11 @@ bin/catatanku status
 
 | Perintah | Fungsi |
 |---|---|
-| `make dev` | API di :7778 + Vite di :5173 (hot reload), tidak mengganggu layanan di :7777 |
+| `make dev-db` | sekali: buat `catatanku_dev` (salinan data asli) + `catatanku_dev_test` untuk mode dev & tes |
+| `make dev` | API di :7778 + Vite di :5173 (hot reload) memakai salinan `catatanku_dev`, scheduler mati — data asli & layanan :7777 tidak tersentuh |
+| `make dev-setup NAMA=x API_PORT=… WEB_PORT=…` | siapkan worktree lain (DB, port, `npm ci`) supaya bisa `make dev` bersamaan |
 | `make gen` | regenerasi kode dari `api/openapi.yaml` dan query SQL |
-| `make test` | test Go (butuh database `catatanku_test`) |
+| `make test` | test Go terhadap `<DB dev>_test` |
 | `bin/catatanku backup` | backup manual (`backup/`, otomatis harian 03:00, simpan 30 hari) |
 | `bin/catatanku import-xlsx arsip/work_logs_adi.xlsx --dry-run --force` | cocokkan ulang dengan tracker Excel lama (arsip) |
 | `bin/catatanku uninstall` | lepas layanan launchd (data tidak disentuh) |

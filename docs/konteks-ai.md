@@ -34,9 +34,15 @@ teknis, laporan sprint/bulan, dan (sedang dibangun) **Catatan** gaya Notion. Sat
 3. **Jangan pakai Python** untuk apa pun (skrip, format JSON, tes). Pakai Go, Node, shell, `jq`.
 4. **Jangan `make install`, jangan merge ke `main`, jangan push** (repo tidak punya remote). Kerjakan di branch yang
    disebut prompt; user (dan reviewer) yang menggabungkan & memasang layanan.
-5. Layanan di :7777 adalah data asli user. Untuk mencoba, pakai `make dev` (API :7778 + Vite :5173). Database-nya
-   **sama**, jadi: data uji diberi awalan judul `[UJI]`, dibuat & dihapus lewat API (hapus → sampah → purge), jangan
-   mengubah data lain.
+5. Layanan di :7777 memakai **data asli** user (database `catatanku`) — jangan pernah menjalankan server, migrasi,
+   atau tes terhadapnya (jangan `go run ./cmd/catatanku serve` tanpa env, jangan `go test ./...` polos). Mode dev
+   selalu memakai **salinan**:
+   - Sekali per worktree: `make dev-setup NAMA=<tahap> API_PORT=<port> WEB_PORT=<port>` → database
+     `catatanku_dev_<tahap>` (salinan data asli) + `catatanku_dev_<tahap>_test` (kosong), file `.dev/env`, dan
+     `npm ci` bila `web/node_modules` belum ada. Port dan nama diberikan di prompt tugas.
+   - Lalu `make dev` (API + Vite di port tadi; scheduler mati, backup/upload di `.dev/`) dan `make test`.
+   - Data uji tetap diberi awalan judul `[UJI]` dan dibuat lewat API; hapus di akhir. Butuh mulai bersih:
+     `make dev-db-reset`.
 6. Setiap migrasi punya bagian `-- +goose Down` yang benar (reviewer mungkin perlu mundur).
 7. Jangan menambah dependensi besar tanpa alasan tertulis di laporan; untuk web, cek kompatibilitas React 19 + Vite 8 +
    Tailwind 4.
@@ -74,8 +80,9 @@ Perintah:
 
 ```bash
 make gen      # sqlc generate → oapi-codegen → openapi-typescript
-make dev      # API :7778 + Vite :5173 (proxy /api), hot reload
-go test ./...                       # backend
+make dev-setup NAMA=1a API_PORT=7781 WEB_PORT=5181   # sekali per worktree (lihat §2.5)
+make dev      # API + Vite di port .dev/env (default :7778/:5173, DB catatanku_dev), hot reload
+make test     # tes Go terhadap <DB dev>_test — jangan go test ./... polos
 cd web && npx tsc -b --noEmit       # cek tipe
 cd web && npm run build             # build produksi (wajib lolos sebelum selesai)
 ```
@@ -143,7 +150,7 @@ Standar kehalusan (dipakai reviewer):
 ## 7. Cara kerja yang diharapkan
 
 1. Baca file yang relevan dulu; ikuti pola yang ada (jangan membuat pola paralel).
-2. Spec → `make gen` → backend + tes → frontend → `tsc` + `build` → coba di `make dev` (UI di :5173).
+2. Spec → `make gen` → backend + tes → frontend → `tsc` + `build` → coba di `make dev` (UI di port `WEB_PORT`).
 3. Commit kecil-kecil di branch tugas, pesan commit bahasa Indonesia yang menjelaskan *apa & kenapa*.
 4. Perbarui dokumentasi yang terdampak: `docs/rancangan-teknis.md` (skema/API/logika), `docs/fitur.md`,
    `README.md` bila perlu, skill `tracker-aktivitas` bila ada endpoint yang berguna untuk AI.
