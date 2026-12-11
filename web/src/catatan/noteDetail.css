@@ -1,0 +1,25 @@
+.note-sticky {
+  background-color: rgb(var(--bg) / .9);
+  backdrop-filter: blur(12px);
+}
+.note-popover {
+  transform-origin: top;
+  animation: note-popover-in var(--dur-fast) var(--ease) both;
+}
+@keyframes note-popover-in {
+  from { opacity: 0; transform: scale(.98); }
+}
+.note-saved {
+  animation: note-saved 1.5s var(--ease-out) both;
+}
+@keyframes note-saved {
+  0%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.note-emoji-list [frimousse-emoji] {
+  border-radius: .4rem;
+  font-size: 1.15rem;
+}
+.note-emoji-list [frimousse-emoji][data-active] {
+  background: rgb(var(--sunken));
+}

@@ -1,0 +1,182 @@
+import { useEffect, useState } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { cacheNote, getNote, NoteRequestError, noteTreeKey, patchNote, updateTreeNote, type Note, type NotePatch } from './hooks'
+
+export type NoteChanges = Omit<NotePatch, 'version' | 'source'>
+type SavePhase = 'idle' | 'saving' | 'saved' | 'failed' | 'conflict'
+type SaveSnapshot = { phase: SavePhase; title: string; icon: string | null; reloaded?: Note }
+
+class NoteSave {
+  private pending: NoteChanges = {}
+  private makeContent?: () => NoteChanges
+  private timer?: number
+  private request?: Promise<void>
+  private attempts = 0
+  private active = false
+  private latest: Note
+  private listener?: (snapshot: SaveSnapshot) => void
+  snapshot: SaveSnapshot
+
+  constructor(private client: QueryClient, note: Note) {
+    this.latest = note
+    this.snapshot = { phase: 'idle', title: note.title, icon: note.icon }
+  }
+
+  get id() {
+    return this.latest.id
+  }
+
+  get canRelease() {
+    return !this.active && !this.request && !this.makeContent && !Object.keys(this.pending).length
+  }
+
+  observe(listener: (snapshot: SaveSnapshot) => void, release: () => void) {
+    this.active = true
+    this.listener = listener
+    listener(this.snapshot)
+    return () => {
+      this.active = false
+      this.listener = undefined
+      void this.flush().finally(release)
+    }
+  }
+
+  private publish(values: Partial<SaveSnapshot>) {
+    this.snapshot = { ...this.snapshot, ...values }
+    this.listener?.(this.snapshot)
+  }
+
+  change = (changes: NoteChanges | (() => NoteChanges)) => {
+    if (typeof changes === 'function') {
+      this.makeContent = changes
+    } else {
+      this.pending = { ...this.pending, ...changes }
+      const view: Partial<SaveSnapshot> = {}
+      if (changes.title !== undefined) view.title = changes.title
+      if (changes.icon !== undefined) view.icon = changes.icon || null
+      if ('title' in view || 'icon' in view) {
+        this.publish(view)
+        updateTreeNote(this.client, this.id, view)
+      }
+    }
+    if (this.snapshot.phase === 'conflict') return
+    this.attempts = 0
+    this.publish({ phase: 'saving' })
+    window.clearTimeout(this.timer)
+    this.timer = window.setTimeout(() => void this.flush(), typeof changes === 'function' ? 600 : 500)
+  }
+
+  flush = (keepalive = false): Promise<void> => {
+    if (this.request) return this.request
+    if (this.snapshot.phase === 'conflict' || (!this.makeContent && !Object.keys(this.pending).length)) {
+      return Promise.resolve()
+    }
+    window.clearTimeout(this.timer)
+    let fields: NoteChanges
+    try {
+      fields = { ...this.makeContent?.(), ...this.pending }
+    } catch {
+      this.publish({ phase: 'failed' })
+      return Promise.resolve()
+    }
+    this.pending = {}
+    this.makeContent = undefined
+    this.publish({ phase: 'saving' })
+    this.request = patchNote(this.id, { ...fields, version: this.latest.version }, keepalive)
+      .then((note) => {
+        this.latest = note
+        this.attempts = 0
+        cacheNote(this.client, note)
+        const view = {
+          title: this.pending.title ?? note.title,
+          icon: this.pending.icon === undefined ? note.icon : this.pending.icon || null,
+        }
+        updateTreeNote(this.client, this.id, view)
+        this.publish({ ...view, phase: this.makeContent || Object.keys(this.pending).length ? 'saving' : 'saved' })
+        if (this.snapshot.phase === 'saved') {
+          this.timer = window.setTimeout(() => this.publish({ phase: 'idle' }), 1500)
+        }
+      })
+      .catch((error: unknown) => {
+        this.pending = { ...fields, ...this.pending }
+        // Bila sudah ada perubahan editor lebih baru, serialisasi itu yang harus menang saat dicoba ulang.
+        if (this.makeContent) {
+          delete this.pending.content
+          delete this.pending.content_md
+          delete this.pending.content_text
+        }
+        if (error instanceof NoteRequestError && error.status === 409) {
+          this.publish({ phase: 'conflict' })
+        } else {
+          this.publish({ phase: 'failed' })
+          if ((!(error instanceof NoteRequestError) || error.status >= 500) && (this.active || this.attempts < 3)) {
+            this.timer = window.setTimeout(() => void this.flush(), Math.min(1000 * 2 ** this.attempts++, 15_000))
+          }
+        }
+      })
+      .finally(() => {
+        this.request = undefined
+        if (this.snapshot.phase === 'saving') void this.flush(keepalive)
+      })
+    return this.request
+  }
+
+  resolve = async (overwrite: boolean) => {
+    const latest = await getNote(this.id)
+    this.latest = latest
+    if (overwrite) {
+      this.publish({ phase: 'saving' })
+      await this.flush()
+    } else {
+      this.pending = {}
+      this.makeContent = undefined
+      cacheNote(this.client, latest)
+      this.publish({ phase: 'idle', title: latest.title, icon: latest.icon, reloaded: latest })
+    }
+  }
+}
+
+const openNotes = new WeakMap<QueryClient, Map<number, NoteSave>>()
+
+export async function renameNote(client: QueryClient, id: number, title: string) {
+  const active = openNotes.get(client)?.get(id)
+  if (active) {
+    active.change({ title })
+    return
+  }
+  const note = await getNote(id)
+  await client.cancelQueries({ queryKey: noteTreeKey })
+  updateTreeNote(client, id, { title })
+  try {
+    cacheNote(client, await patchNote(id, { title, version: note.version }))
+  } catch (error) {
+    updateTreeNote(client, id, { title: note.title })
+    throw error
+  }
+}
+
+export function useNoteSave(note: Note) {
+  const client = useQueryClient()
+  const [save] = useState(() => openNotes.get(client)?.get(note.id) ?? new NoteSave(client, note))
+  const [snapshot, setSnapshot] = useState(save.snapshot)
+  useEffect(() => {
+    const controllers = openNotes.get(client) ?? new Map()
+    openNotes.set(client, controllers)
+    controllers.set(save.id, save)
+    const detach = save.observe(setSnapshot, () => {
+      if (save.canRelease && controllers.get(save.id) === save) controllers.delete(save.id)
+    })
+    const hide = () => void save.flush(true)
+    const visibility = () => {
+      if (document.visibilityState === 'hidden') hide()
+    }
+    window.addEventListener('pagehide', hide)
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      window.removeEventListener('pagehide', hide)
+      document.removeEventListener('visibilitychange', visibility)
+      detach()
+    }
+  }, [client, save])
+  return { ...snapshot, change: save.change, flush: save.flush, resolve: save.resolve }
+}

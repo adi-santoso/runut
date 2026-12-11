@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { NavLink, Outlet } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
-  CheckSquare, Clock, FileText, GitPullRequest, Lightbulb, LayoutDashboard, Monitor, Moon, Plus, Search, Settings, Sun, Trash2,
+  CheckSquare, Clock, FileText, GitPullRequest, Lightbulb, LayoutDashboard, Monitor, Moon, NotebookPen, Plus, Search, Settings, Sun, Trash2,
 } from 'lucide-react'
 import { api, unwrap } from '@/api/client'
 import { useFollowUps, usePrQueue } from '@/api/hooks'
@@ -18,6 +18,7 @@ const nav = [
   { to: '/timeline', label: 'Timeline', icon: Clock },
   { to: '/pr', label: 'Review PR', icon: GitPullRequest, badge: 'pr' },
   { to: '/keputusan', label: 'Keputusan Teknis', icon: Lightbulb },
+  { to: '/catatan', label: 'Catatan', icon: NotebookPen },
   { to: '/todo', label: 'Todo', icon: CheckSquare, badge: 'todo' },
   { to: '/laporan', label: 'Laporan', icon: FileText },
 ] as const

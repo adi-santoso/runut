@@ -1,0 +1,257 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { ChevronRight, MoreHorizontal, SmilePlus, Trash2 } from 'lucide-react'
+import { EmojiPicker } from 'frimousse'
+import { Button, ErrorText } from '@/components/ui'
+import { noteTitle, useNote, type Note, type NoteSummary } from './hooks'
+import { useNoteSave } from './noteSave'
+import './noteDetail.css'
+
+const recentEmojiKey = 'catatanku:notes:emoji'
+const menuButton = 'rounded-lg p-2 text-faint hover:bg-sunken hover:text-ink focus-visible:ring-2 focus-visible:ring-accent'
+const fallbackEmoji = ['📝', '📌', '💡', '📚', '📋', '💻', '🎯', '✅']
+
+function readRecentEmoji(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(recentEmojiKey) ?? '[]')
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(0, 8) : []
+  } catch {
+    return []
+  }
+}
+
+function NoteIcon({ value, onChange }: { value: string | null; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [recent, setRecent] = useState(readRecentEmoji)
+  const wrapper = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    function outside(event: PointerEvent) {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false)
+    }
+    function keydown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        button.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', keydown)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', keydown)
+    }
+  }, [open])
+
+  function choose(emoji: string) {
+    if (emoji) {
+      const next = [emoji, ...recent.filter((item) => item !== emoji)].slice(0, 8)
+      setRecent(next)
+      localStorage.setItem(recentEmojiKey, JSON.stringify(next))
+    }
+    onChange(emoji)
+    setOpen(false)
+    button.current?.focus()
+  }
+
+  return (
+    <div ref={wrapper} className="relative w-fit">
+      <button
+        ref={button}
+        type="button"
+        className={value ? 'rounded-xl px-2 text-[56px] leading-tight hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent' :
+          'inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent'}
+        aria-expanded={open}
+        aria-label={value ? 'Ganti ikon' : 'Tambah ikon'}
+        onClick={() => setOpen(!open)}
+      >
+        {value || <><SmilePlus className="h-4 w-4" />Tambah ikon</>}
+      </button>
+      {open && (
+        <div className="note-popover card absolute top-full left-0 z-30 mt-2 w-[min(18rem,75vw)] bg-surface p-2">
+          <EmojiPicker.Root
+            columns={8}
+            autoFocus
+            locale="id"
+            onEmojiSelect={({ emoji }) => choose(emoji)}
+            className="flex flex-col gap-2"
+          >
+            <EmojiPicker.Search className="rounded-lg bg-sunken px-2.5 py-2 text-sm focus:outline-accent" placeholder="Cari emoji…" aria-label="Cari emoji" />
+            <div className="flex flex-wrap gap-0.5 px-1" aria-label={recent.length ? 'Emoji terbaru' : 'Emoji umum'}>
+              {(recent.length ? recent : fallbackEmoji).map((emoji) => (
+                <button className="rounded-md p-1 hover:bg-sunken" key={emoji} type="button" onClick={() => choose(emoji)}>{emoji}</button>
+              ))}
+            </div>
+            <EmojiPicker.Viewport className="relative h-44 outline-none">
+              <EmojiPicker.Loading className="px-2 text-sm text-muted">Memuat emoji…</EmojiPicker.Loading>
+              <EmojiPicker.Empty className="px-2 text-sm text-muted">Emoji tidak ditemukan.</EmojiPicker.Empty>
+              <EmojiPicker.List className="note-emoji-list text-sm" />
+            </EmojiPicker.Viewport>
+          </EmojiPicker.Root>
+          {value && <Button variant="ghost" onClick={() => choose('')} className="mt-1 w-full">Hapus ikon</Button>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function notePath(note: Note, tree: NoteSummary[]) {
+  if (!tree.length) return note.breadcrumbs
+  const byId = new Map(tree.map((item) => [item.id, item]))
+  const result: NoteSummary[] = []
+  const seen = new Set([note.id])
+  let id = (byId.get(note.id) ?? note).parent_id
+  while (id !== null && !seen.has(id)) {
+    const parent = byId.get(id)
+    if (!parent) break
+    result.unshift(parent)
+    seen.add(id)
+    id = parent.parent_id
+  }
+  return result
+}
+
+function Breadcrumbs({ note, title, tree }: { note: Note; title: string; tree: NoteSummary[] }) {
+  const parents = notePath(note, tree)
+  return (
+    <nav aria-label="Jalur catatan" className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted">
+      <Link to="/catatan" className="shrink-0 rounded hover:text-accent">Catatan</Link>
+      {parents.length > 2 && (
+        <>
+          <ChevronRight className="h-3 w-3 shrink-0 text-faint" />
+          <details className="relative shrink-0">
+            <summary className="cursor-pointer list-none rounded px-1 hover:bg-sunken" aria-label="Lihat semua induk">…</summary>
+            <div className="note-popover card absolute top-full left-0 z-30 mt-2 flex w-48 flex-col bg-surface p-1">
+              {parents.slice(0, -2).map((parent) => (
+                <Link className="truncate rounded px-2 py-1.5 hover:bg-sunken" key={parent.id} to={'/catatan/' + parent.id}>{noteTitle(parent)}</Link>
+              ))}
+            </div>
+          </details>
+        </>
+      )}
+      {parents.slice(-2).map((parent) => (
+        <span className="flex min-w-0 items-center gap-1.5" key={parent.id}>
+          <ChevronRight className="h-3 w-3 shrink-0 text-faint" />
+          <Link className="max-w-28 truncate rounded hover:text-accent" to={'/catatan/' + parent.id} title={noteTitle(parent)}>{noteTitle(parent)}</Link>
+        </span>
+      ))}
+      <ChevronRight className="h-3 w-3 shrink-0 text-faint" />
+      <span aria-current="page" className="truncate text-ink">{noteTitle({ title })}</span>
+    </nav>
+  )
+}
+
+function LoadedNote({ note, tree, autoFocus, onDelete }: {
+  note: Note; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void
+}) {
+  const save = useNoteSave(note)
+  const [resolutionError, setResolutionError] = useState<unknown>(null)
+  const [resolving, setResolving] = useState(false)
+  const titleRef = useRef<HTMLTextAreaElement>(null)
+  const menu = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (autoFocus) titleRef.current?.focus()
+  }, [autoFocus])
+  useEffect(() => {
+    const textarea = titleRef.current
+    if (!textarea) return
+    textarea.style.height = '0'
+    textarea.style.height = textarea.scrollHeight + 'px'
+  }, [save.title])
+  useEffect(() => {
+    function closeMenu(event: PointerEvent) {
+      if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false
+    }
+    document.addEventListener('pointerdown', closeMenu)
+    return () => document.removeEventListener('pointerdown', closeMenu)
+  }, [])
+
+  async function resolve(overwrite: boolean) {
+    setResolving(true)
+    setResolutionError(null)
+    try {
+      await save.resolve(overwrite)
+    } catch (error) {
+      setResolutionError(error)
+    } finally {
+      setResolving(false)
+    }
+  }
+
+  return (
+    <>
+      <header className="note-sticky sticky top-0 z-10 flex min-h-12 items-center gap-3 border-b border-line px-3 sm:px-5">
+        <Breadcrumbs note={note} title={save.title} tree={tree} />
+        <div aria-live="polite" className="shrink-0 text-right text-xs text-muted">
+          {save.phase === 'saving' && 'Menyimpan…'}
+          {save.phase === 'saved' && <span className="note-saved text-ok">Tersimpan</span>}
+          {save.phase === 'failed' && <button type="button" className="text-bad underline" onClick={() => void save.flush()}>Gagal menyimpan · Coba lagi</button>}
+        </div>
+        <details ref={menu} className="relative shrink-0" onKeyDown={(event) => {
+          if (event.key === 'Escape' && menu.current) {
+            menu.current.open = false
+            menu.current.querySelector('summary')?.focus()
+          }
+        }}>
+          <summary className={menuButton + ' list-none cursor-pointer'} aria-label="Menu halaman" title="Menu halaman">
+            <MoreHorizontal className="h-4 w-4" />
+          </summary>
+          <div className="note-popover card absolute top-full right-0 z-20 mt-2 min-w-36 bg-surface p-1">
+            <Button variant="ghost" className="w-full justify-start text-bad" onClick={() => { if (menu.current) menu.current.open = false; onDelete() }}>
+              <Trash2 className="h-4 w-4" />Hapus
+            </Button>
+          </div>
+        </details>
+      </header>
+      <article className="mx-auto max-w-[46rem] animate-enter px-5 py-10 sm:px-9 sm:py-14">
+        {save.phase === 'conflict' && (
+          <div role="status" className="mb-5 space-y-2 rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm">
+            <p className="font-medium">Catatan ini berubah di tempat lain</p>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={resolving} onClick={() => void resolve(false)}>Muat versi terbaru</Button>
+              <Button disabled={resolving} onClick={() => void resolve(true)}>Timpa dengan versiku</Button>
+            </div>
+            <ErrorText error={resolutionError} />
+          </div>
+        )}
+        <NoteIcon value={save.icon} onChange={(icon) => save.change({ icon })} />
+        <textarea
+          aria-label="Judul catatan"
+          ref={titleRef}
+          rows={1}
+          placeholder="Tanpa judul"
+          value={save.title}
+          onChange={(event) => save.change({ title: event.target.value })}
+          className="mt-3 block min-h-14 w-full resize-none overflow-hidden rounded outline-none text-[40px] font-semibold leading-tight tracking-tight placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent/20"
+        />
+        <div className="mt-6 min-h-32 text-sm text-muted">
+          {note.content_md && <div className="whitespace-pre-wrap break-words">{note.content_md}</div>}
+          <p className="mt-3 text-xs text-faint">Editor menyusul</p>
+        </div>
+      </article>
+    </>
+  )
+}
+
+export default function NoteDetail({ id, tree, autoFocus, onDelete }: {
+  id: number; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void
+}) {
+  const query = useNote(id)
+  if (query.data) return <LoadedNote key={id} note={query.data} tree={tree} autoFocus={autoFocus} onDelete={onDelete} />
+  if (query.isError) return <div className="mx-auto max-w-[46rem] p-8">
+    <ErrorText error={query.error} />
+    <Link className="mt-4 inline-block text-sm text-accent underline" to="/catatan">Kembali ke Catatan</Link>
+  </div>
+  return (
+    <div aria-label="Memuat catatan" aria-busy="true">
+      <div className="h-12 border-b border-line" />
+      <div className="mx-auto max-w-[46rem] space-y-4 px-5 py-10 sm:px-9 sm:py-14">
+        <div className="h-7 w-24 rounded bg-sunken" />
+        <div className="h-12 w-2/3 rounded-lg bg-sunken" />
+        <div className="mt-6 h-4 w-5/6 rounded bg-sunken" />
+        <div className="h-4 w-2/3 rounded bg-sunken" />
+      </div>
+    </div>
+  )
+}
