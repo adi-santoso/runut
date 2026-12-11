@@ -4,12 +4,15 @@ import { cacheNote, getNote, NoteRequestError, noteTreeKey, patchNote, updateTre
 
 export type NoteChanges = Omit<NotePatch, 'version' | 'source'>
 type SavePhase = 'idle' | 'saving' | 'saved' | 'failed' | 'conflict'
+type Draft = { version: number; fields: NoteChanges }
 type SaveSnapshot = { phase: SavePhase; title: string; icon: string | null; reloaded?: Note }
 
 class NoteSave {
   private pending: NoteChanges = {}
   private makeContent?: () => NoteChanges
+  private sending: NoteChanges = {}
   private timer?: number
+  private recovering = false
   private request?: Promise<void>
   private attempts = 0
   private active = false
@@ -20,10 +23,65 @@ class NoteSave {
   constructor(private client: QueryClient, note: Note) {
     this.latest = note
     this.snapshot = { phase: 'idle', title: note.title, icon: note.icon }
+    try {
+      const stored = sessionStorage.getItem(this.draftKey)
+      if (stored) {
+        const { version, fields } = JSON.parse(stored) as Draft
+        this.recovering = true
+        this.pending = fields
+        this.snapshot = {
+          title: fields.title ?? note.title,
+          icon: fields.icon === undefined ? note.icon : fields.icon || null,
+          phase: version === note.version ? 'saving' : 'conflict',
+        }
+      }
+    } catch {
+      // Penyimpanan lokal mungkin dimatikan di browser.
+    }
   }
 
   get id() {
     return this.latest.id
+  }
+
+  private get draftKey() {
+    return 'catatanku:note:draft:' + this.id
+  }
+
+  private fields() {
+    return { ...this.sending, ...this.makeContent?.(), ...this.pending }
+  }
+
+  editorNote() {
+    try {
+      const fields = this.fields()
+      if (fields.content) {
+        return { ...this.latest, content: fields.content, content_md: fields.content_md ?? '' }
+      }
+    } catch {
+      // Bila serialisasi belum tersedia, gunakan versi terakhir yang sudah disimpan.
+    }
+    return this.latest
+  }
+
+  private storeDraft() {
+    try {
+      const fields = this.fields()
+      if (Object.keys(fields).length) {
+        sessionStorage.setItem(this.draftKey, JSON.stringify({ version: this.latest.version, fields }))
+        this.recovering = true
+      } else if (this.recovering) {
+        sessionStorage.removeItem(this.draftKey)
+        this.recovering = false
+      }
+    } catch {
+      // Permintaan simpan tetap berjalan bila kuota penyimpanan lokal penuh.
+    }
+  }
+
+  hide = () => {
+    this.storeDraft()
+    void this.flush(true)
   }
 
   get canRelease() {
@@ -34,14 +92,18 @@ class NoteSave {
     this.active = true
     this.listener = listener
     listener(this.snapshot)
+    if (this.snapshot.phase === 'saving' && !this.request) void this.flush()
     return () => {
       this.active = false
       this.listener = undefined
+      this.storeDraft()
       void this.flush().finally(release)
     }
   }
 
   private publish(values: Partial<SaveSnapshot>) {
+    const fields = Object.keys(values) as (keyof SaveSnapshot)[]
+    if (fields.every((key) => values[key] === this.snapshot[key])) return
     this.snapshot = { ...this.snapshot, ...values }
     this.listener?.(this.snapshot)
   }
@@ -49,6 +111,9 @@ class NoteSave {
   change = (changes: NoteChanges | (() => NoteChanges)) => {
     if (typeof changes === 'function') {
       this.makeContent = changes
+      delete this.pending.content
+      delete this.pending.content_md
+      delete this.pending.content_text
     } else {
       this.pending = { ...this.pending, ...changes }
       const view: Partial<SaveSnapshot> = {}
@@ -81,8 +146,11 @@ class NoteSave {
     }
     this.pending = {}
     this.makeContent = undefined
+    this.sending = fields
     this.publish({ phase: 'saving' })
-    this.request = patchNote(this.id, { ...fields, version: this.latest.version }, keepalive)
+    const body = { ...fields, version: this.latest.version }
+    const safeKeepalive = keepalive && new TextEncoder().encode(JSON.stringify(body)).length < 64_000
+    this.request = patchNote(this.id, body, safeKeepalive)
       .then((note) => {
         this.latest = note
         this.attempts = 0
@@ -116,6 +184,8 @@ class NoteSave {
       })
       .finally(() => {
         this.request = undefined
+        this.sending = {}
+        if (this.recovering) this.storeDraft()
         if (this.snapshot.phase === 'saving') void this.flush(keepalive)
       })
     return this.request
@@ -130,6 +200,7 @@ class NoteSave {
     } else {
       this.pending = {}
       this.makeContent = undefined
+      this.storeDraft()
       cacheNote(this.client, latest)
       this.publish({ phase: 'idle', title: latest.title, icon: latest.icon, reloaded: latest })
     }
@@ -159,6 +230,7 @@ export function useNoteSave(note: Note) {
   const client = useQueryClient()
   const [save] = useState(() => openNotes.get(client)?.get(note.id) ?? new NoteSave(client, note))
   const [snapshot, setSnapshot] = useState(save.snapshot)
+  const [initialEditorNote] = useState(() => save.editorNote())
   useEffect(() => {
     const controllers = openNotes.get(client) ?? new Map()
     openNotes.set(client, controllers)
@@ -166,7 +238,7 @@ export function useNoteSave(note: Note) {
     const detach = save.observe(setSnapshot, () => {
       if (save.canRelease && controllers.get(save.id) === save) controllers.delete(save.id)
     })
-    const hide = () => void save.flush(true)
+    const hide = save.hide
     const visibility = () => {
       if (document.visibilityState === 'hidden') hide()
     }
@@ -178,5 +250,5 @@ export function useNoteSave(note: Note) {
       detach()
     }
   }, [client, save])
-  return { ...snapshot, change: save.change, flush: save.flush, resolve: save.resolve }
+  return { ...snapshot, initialEditorNote, change: save.change, flush: save.flush, resolve: save.resolve }
 }

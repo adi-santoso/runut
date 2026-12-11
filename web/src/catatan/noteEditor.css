@@ -1,0 +1,168 @@
+.bn-root.note-editor-theme {
+  --bn-colors-editor-text: rgb(var(--ink));
+  --bn-colors-editor-background: transparent;
+  --bn-colors-menu-text: rgb(var(--ink));
+  --bn-colors-menu-background: rgb(var(--surface) / max(.88, var(--surface-a)));
+  --bn-colors-tooltip-text: rgb(var(--ink));
+  --bn-colors-tooltip-background: rgb(var(--surface));
+  --bn-colors-hovered-text: rgb(var(--ink));
+  --bn-colors-hovered-background: rgb(var(--sunken));
+  --bn-colors-selected-text: rgb(var(--accent));
+  --bn-colors-selected-background: rgb(var(--accent) / .12);
+  --bn-colors-disabled-text: rgb(var(--faint));
+  --bn-colors-disabled-background: rgb(var(--sunken));
+  --bn-colors-shadow: rgb(var(--bg) / .22);
+  --bn-colors-border: rgb(var(--line));
+  --bn-colors-side-menu: rgb(var(--faint));
+  --bn-font-family: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --bn-border-radius-small: 6px;
+  --bn-border-radius-medium: 12px;
+  --bn-shadow-medium: var(--shadow);
+  --bn-border: 1px solid rgb(var(--line));
+  --mantine-primary-color-filled: rgb(var(--accent));
+  --mantine-primary-color-filled-hover: rgb(var(--accent) / .9);
+  --mantine-primary-color-light: rgb(var(--accent) / .12);
+  --mantine-primary-color-light-color: rgb(var(--accent));
+  --mantine-color-anchor: rgb(var(--accent));
+}
+
+.note-editor-theme .bn-editor {
+  min-height: 10rem;
+  padding-inline: 0;
+  background: transparent;
+  caret-color: rgb(var(--accent));
+  color: rgb(var(--ink));
+  font-family: var(--bn-font-family);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.note-editor-theme .bn-editor .bn-block-outer {
+  line-height: 1.7;
+}
+
+.note-editor-theme .bn-editor ::selection,
+.note-editor-theme .bn-editor [data-show-selection] {
+  background: rgb(var(--accent) / .2);
+}
+
+.note-editor-theme .bn-editor .bn-block-content:has(.ProseMirror-trailingBreak:only-child)::after {
+  color: rgb(var(--faint));
+  font-style: normal;
+}
+
+.note-editor-theme .bn-editor :is(h1, h2, h3) {
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -.025em;
+}
+
+.note-editor-theme .bn-editor h1 { font-size: 30px; }
+.note-editor-theme .bn-editor h2 { font-size: 24px; }
+.note-editor-theme .bn-editor h3 { font-size: 20px; }
+.note-editor-theme .bn-editor [data-content-type='heading'] { padding-top: .85rem; }
+.note-editor-theme .bn-editor .bn-toggle-slot [data-content-type='heading'] { padding-top: 0; }
+
+.note-editor-theme .bn-editor a {
+  color: rgb(var(--accent));
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.note-editor-theme .bn-editor :not(pre) > code {
+  background: rgb(var(--sunken));
+  border-radius: 4px;
+  padding: .1em .3em;
+  font-size: .875em;
+}
+
+.note-editor-theme .bn-editor [data-content-type='codeBlock'] {
+  background: rgb(var(--sunken));
+  color: rgb(var(--ink));
+  border-radius: 10px;
+  margin-block: .25rem;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 14px;
+}
+
+.note-editor-theme .bn-editor [data-content-type='codeBlock'] > pre {
+  padding: 1.6rem 1rem 1rem;
+}
+
+.note-editor-theme .bn-editor [data-content-type='codeBlock'] > div > select {
+  color: rgb(var(--muted));
+  left: .9rem;
+  top: .35rem;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.note-editor-theme .bn-editor [data-content-type='codeBlock'] > div > select > option {
+  color: rgb(var(--ink));
+  background: rgb(var(--surface));
+}
+
+.note-editor-theme .bn-editor [data-content-type='quote'] blockquote {
+  border-inline-start: 2px solid rgb(var(--accent2));
+  color: rgb(var(--muted));
+}
+
+.note-editor-theme .bn-editor :is(hr, [data-content-type='table'] td, [data-content-type='table'] th) {
+  border-color: rgb(var(--line));
+}
+
+.note-editor-theme .bn-editor [data-content-type='table'] th { background: rgb(var(--sunken)); }
+.note-editor-theme .bn-editor .selectedCell::after { background: rgb(var(--accent) / .16); }
+
+.note-editor-theme .bn-editor [data-content-type='checkListItem'] input {
+  accent-color: rgb(var(--accent));
+}
+
+.note-editor-theme .bn-editor [data-content-type='checkListItem'] .bn-inline-content {
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.note-editor-theme .bn-editor [data-content-type='checkListItem'][data-checked='true'] .bn-inline-content {
+  opacity: .58;
+}
+
+.note-editor-theme .bn-editor .bn-add-file-button {
+  background: rgb(var(--sunken));
+  color: rgb(var(--muted));
+  border-radius: var(--bn-border-radius-medium);
+}
+
+.note-editor-theme :is(.bn-toolbar, .bn-suggestion-menu, .bn-menu-dropdown, .mantine-Menu-dropdown, .bn-panel, .bn-tooltip) {
+  background-color: var(--bn-colors-menu-background);
+  border: var(--bn-border);
+  border-radius: var(--bn-border-radius-medium);
+  box-shadow: var(--bn-shadow-medium);
+  backdrop-filter: blur(var(--blur));
+  animation: note-editor-popover-in var(--dur-fast) var(--ease) both;
+}
+
+.note-editor-theme .bn-suggestion-menu {
+  max-width: min(92vw, 20rem);
+}
+
+.note-editor-theme :is(.bn-suggestion-menu-item, .mantine-Menu-item)[aria-selected='true'],
+.note-editor-theme .bn-toolbar :is(.mantine-Button-root, .mantine-ActionIcon-root)[data-selected] {
+  background: rgb(var(--accent) / .12);
+  color: rgb(var(--accent));
+}
+
+.note-editor-theme :is(.bn-suggestion-menu-item, .mantine-Menu-item):hover {
+  background: rgb(var(--sunken));
+}
+
+.note-editor-theme .bn-side-menu {
+  animation: note-editor-popover-in var(--dur-fast) var(--ease) both;
+}
+
+.note-editor-theme .mantine-TextInput-input:focus {
+  border-color: rgb(var(--accent));
+}
+
+@keyframes note-editor-popover-in {
+  from { opacity: 0; transform: scale(.98); }
+  to { opacity: 1; transform: scale(1); }
+}

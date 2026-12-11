@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ChevronRight, MoreHorizontal, SmilePlus, Trash2 } from 'lucide-react'
 import { EmojiPicker } from 'frimousse'
@@ -6,6 +6,8 @@ import { Button, ErrorText } from '@/components/ui'
 import { noteTitle, useNote, type Note, type NoteSummary } from './hooks'
 import { useNoteSave } from './noteSave'
 import './noteDetail.css'
+
+const NoteEditor = lazy(() => import('./NoteEditor'))
 
 const recentEmojiKey = 'catatanku:notes:emoji'
 const menuButton = 'rounded-lg p-2 text-faint hover:bg-sunken hover:text-ink focus-visible:ring-2 focus-visible:ring-accent'
@@ -149,6 +151,8 @@ function LoadedNote({ note, tree, autoFocus, onDelete }: {
   const [resolutionError, setResolutionError] = useState<unknown>(null)
   const [resolving, setResolving] = useState(false)
   const titleRef = useRef<HTMLTextAreaElement>(null)
+  const editorRef = useRef<{ focus: () => void } | null>(null)
+  const returnToTitle = useCallback(() => titleRef.current?.focus(), [])
   const menu = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     if (autoFocus) titleRef.current?.focus()
@@ -223,11 +227,32 @@ function LoadedNote({ note, tree, autoFocus, onDelete }: {
           placeholder="Tanpa judul"
           value={save.title}
           onChange={(event) => save.change({ title: event.target.value })}
+          onKeyDown={(event) => {
+            const isEnd = event.currentTarget.selectionEnd === event.currentTarget.value.length
+            if (event.nativeEvent.isComposing || event.shiftKey ||
+                (event.key !== 'Enter' && !(event.key === 'ArrowDown' && isEnd))) return
+            if (editorRef.current) {
+              event.preventDefault()
+              editorRef.current.focus()
+            }
+          }}
           className="mt-3 block min-h-14 w-full resize-none overflow-hidden rounded outline-none text-[40px] font-semibold leading-tight tracking-tight placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent/20"
         />
-        <div className="mt-6 min-h-32 text-sm text-muted">
-          {note.content_md && <div className="whitespace-pre-wrap break-words">{note.content_md}</div>}
-          <p className="mt-3 text-xs text-faint">Editor menyusul</p>
+        <div className="mt-6 min-h-32">
+          <Suspense fallback={
+            <div aria-busy="true" aria-label="Memuat editor" className="space-y-3">
+              <div className="h-4 w-5/6 rounded bg-sunken" />
+              <div className="h-4 w-2/3 rounded bg-sunken" />
+            </div>
+          }>
+            <NoteEditor
+              key={save.reloaded?.version ?? 'editor'}
+              note={save.reloaded ?? save.initialEditorNote}
+              onChange={save.change}
+              onReturnToTitle={returnToTitle}
+              editorRef={editorRef}
+            />
+          </Suspense>
         </div>
       </article>
     </>

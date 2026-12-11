@@ -58,6 +58,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return
       if (e.key.toLowerCase() === 'k') {
+        if (e.defaultPrevented || (e.target instanceof Element && e.target.closest('[data-note-editor]'))) return
         e.preventDefault()
         setState({ kind: 'quick', mode: 'catat' })
       } else if (e.key === '/') {
