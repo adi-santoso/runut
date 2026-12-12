@@ -298,7 +298,7 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
         </button>}
         <NoteMenu id={note.id} title={save.title} tree={tree} markdown={save.markdown} onDelete={onDelete} onMessage={onMessage} isTemplate={note.is_template} isBuiltin={note.is_builtin} onHistory={() => setHistoryOpen(true)} />
       </header>
-      <article className="mx-auto max-w-[46rem] animate-enter px-5 py-10 sm:px-9 sm:py-14">
+      <article className="note-page-width mx-auto animate-enter px-5 py-10 sm:px-9 sm:py-14">
         {save.phase === 'conflict' && (
           <div role="status" className="mb-5 space-y-2 rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm">
             <p className="font-medium">Catatan ini berubah di tempat lain</p>
@@ -387,14 +387,14 @@ export default function NoteDetail({ id, tree, autoFocus, onDelete, onMessage }:
 }) {
   const query = useNote(id)
   if (query.data) return <LoadedNote key={id} note={query.data} tree={tree} autoFocus={autoFocus} onDelete={onDelete} onMessage={onMessage} />
-  if (query.isError) return <div className="mx-auto max-w-[46rem] p-8">
+  if (query.isError) return <div className="note-page-width mx-auto p-8">
     <ErrorText error={query.error} />
     <Link className="mt-4 inline-block text-sm text-accent underline" to="/catatan">Kembali ke Catatan</Link>
   </div>
   return (
     <div aria-label="Memuat catatan" aria-busy="true">
       <div className="h-12 border-b border-line" />
-      <div className="mx-auto max-w-[46rem] space-y-4 px-5 py-10 sm:px-9 sm:py-14">
+      <div className="note-page-width mx-auto space-y-4 px-5 py-10 sm:px-9 sm:py-14">
         <div className="h-7 w-24 rounded bg-sunken" />
         <div className="h-12 w-2/3 rounded-lg bg-sunken" />
         <div className="mt-6 h-4 w-5/6 rounded bg-sunken" />

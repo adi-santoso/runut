@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom'
 import { NavLink, Outlet } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
-  CheckSquare, Clock, FileText, GitPullRequest, Lightbulb, LayoutDashboard, Monitor, Moon, NotebookPen, Plus, Search, Settings, Sun, Trash2,
+  CheckSquare, Clock, FileText, GitPullRequest, Lightbulb, LayoutDashboard, Monitor, Moon, NotebookPen,
+  PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, Trash2,
 } from 'lucide-react'
 import { api, unwrap } from '@/api/client'
 import { useFollowUps, usePrQueue } from '@/api/hooks'
@@ -11,6 +12,7 @@ import { queueActionCount } from '@/components/PrQueue'
 import { useCapture } from './capture'
 import { SyncStatus } from './SyncStatus'
 import { Segmented } from './Segmented'
+import { Button } from './ui'
 import { setTheme, type ThemeChoice } from '@/lib'
 
 const nav = [
@@ -23,12 +25,36 @@ const nav = [
   { to: '/laporan', label: 'Laporan', icon: FileText },
 ] as const
 
-const navCls = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-2.5 rounded-lg px-2.5 py-2 ${
-    isActive ? 'bg-accent/10 font-medium text-accent' : 'text-muted hover:bg-sunken hover:text-ink'
-  }`
+const sidebarKey = 'catatanku.sidebar.collapsed'
+
+function readSidebarCollapsed() {
+  try {
+    return localStorage.getItem(sidebarKey) === 'true'
+  } catch {
+    return false
+  }
+}
 
 export function Layout() {
+  const [collapsed, setCollapsed] = useState(readSidebarCollapsed)
+  const toggleLabel = collapsed ? 'Perluas sidebar utama' : 'Ciutkan sidebar utama'
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
+  function toggleSidebar() {
+    const apply = () => flushSync(() => setCollapsed((value) => !value))
+    if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.startViewTransition(apply)
+    } else {
+      apply()
+    }
+  }
+  useEffect(() => {
+    try { localStorage.setItem(sidebarKey, String(collapsed)) } catch { /* Preferensi bersifat opsional. */ }
+  }, [collapsed])
+
+  const navCls = ({ isActive }: { isActive: boolean }) =>
+    `relative flex items-center rounded-lg ${collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-2.5 py-2'} ${
+      isActive ? 'bg-accent/10 font-medium text-accent' : 'text-muted hover:bg-sunken hover:text-ink'
+    }`
   const { openQuick } = useCapture()
   const follow = useFollowUps()
   const queue = usePrQueue()
@@ -46,52 +72,64 @@ export function Layout() {
     refetchInterval: 60_000,
   })
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1440px]">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line px-3 py-5 lg:flex">
-        <div className="mb-6 flex items-center gap-2.5 px-2">
-          <div className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-sm font-bold text-accent-ink">c</div>
-          <div>
-            <div className="text-[15px] font-semibold leading-tight">catatanku</div>
-            <div className="text-[11px] text-faint">log kerja tech lead</div>
-          </div>
+    <div className="mx-auto flex min-h-screen max-w-[1440px]" data-sidebar-collapsed={collapsed}>
+      <aside aria-label="Sidebar utama" className={`sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-line py-5 lg:flex ${collapsed ? 'w-16 px-2' : 'w-60 px-3'}`}>
+        <div className={`mb-6 flex shrink-0 items-center gap-2.5 ${collapsed ? 'justify-center' : 'pl-2'}`}>
+          {!collapsed && <>
+            <div className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-sm font-bold text-accent-ink">c</div>
+            <div className="flex-1">
+              <div className="text-[15px] font-semibold leading-tight">catatanku</div>
+              <div className="text-[11px] text-faint">log kerja tech lead</div>
+            </div>
+          </>}
+          <Button variant="ghost" className="size-9 p-0" onClick={toggleSidebar}
+            aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} aria-controls="primary-nav">
+            <ToggleIcon className="size-4 shrink-0" />
+          </Button>
         </div>
         <button
           onClick={() => openQuick('catat')}
-          className="mb-2 flex items-center justify-between rounded-xl bg-accent px-3 py-2.5 text-sm font-medium text-accent-ink hover:opacity-90"
+          aria-label="Catat" title={collapsed ? 'Catat (⌘K)' : undefined}
+          className={`mb-2 flex h-10 shrink-0 items-center rounded-xl bg-accent px-3 text-sm font-medium text-accent-ink hover:opacity-90 ${collapsed ? 'justify-center' : 'justify-between'}`}
         >
-          <span className="flex items-center gap-2"><Plus className="h-4 w-4" /> Catat</span>
-          <kbd className="rounded bg-white/20 px-1.5 text-[11px]">⌘K</kbd>
+          <span className="flex items-center gap-2"><Plus className="h-4 w-4" />{!collapsed && 'Catat'}</span>
+          {!collapsed && <kbd className="rounded bg-white/20 px-1.5 text-[11px]">⌘K</kbd>}
         </button>
         <button
           onClick={() => openQuick('cari')}
-          className="mb-4 flex items-center justify-between rounded-xl border border-line bg-surface px-3 py-2 text-sm text-muted hover:text-ink"
+          aria-label="Cari" title={collapsed ? 'Cari (⌘/)' : undefined}
+          className={`mb-4 flex h-10 shrink-0 items-center rounded-xl border border-line bg-surface px-3 text-sm text-muted hover:text-ink ${collapsed ? 'justify-center' : 'justify-between'}`}
         >
-          <span className="flex items-center gap-2"><Search className="h-4 w-4" /> Cari…</span>
-          <kbd className="text-[11px] text-faint">⌘/</kbd>
+          <span className="flex items-center gap-2"><Search className="h-4 w-4" />{!collapsed && 'Cari…'}</span>
+          {!collapsed && <kbd className="text-[11px] text-faint">⌘/</kbd>}
         </button>
-        <nav className="space-y-0.5 text-sm">
+        <nav id="primary-nav" aria-label="Navigasi utama" className="space-y-0.5 text-sm">
           {nav.map((n) => {
             const Icon = n.icon
             const count = 'badge' in n ? badges[n.badge] : 0
             return (
-              <NavLink viewTransition key={n.to} to={n.to} end={n.to === '/'} className={navCls}>
+              <NavLink viewTransition key={n.to} to={n.to} end={n.to === '/'} className={navCls}
+                title={collapsed ? n.label + (count ? ` (${count})` : '') : undefined}>
                 <Icon className="h-4 w-4" />
-                <span className="flex-1">{n.label}</span>
-                {count > 0 && <span className="rounded-full bg-sunken px-1.5 text-[11px] text-muted">{count}</span>}
+                <span className={collapsed ? 'sr-only' : 'flex-1'}>{n.label}</span>
+                {count > 0 && (collapsed
+                  ? <span className="absolute right-1 top-0 min-w-3.5 rounded-full bg-accent px-0.5 text-center text-[10px] leading-3.5 text-accent-ink">{count > 99 ? '99+' : count}</span>
+                  : <span className="rounded-full bg-sunken px-1.5 text-[11px] text-muted">{count}</span>)}
               </NavLink>
             )
           })}
-          <div className="px-2.5 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-faint">Pengaturan</div>
-          <NavLink viewTransition to="/pengaturan" className={navCls}>
+          {collapsed ? <hr className="mx-2 my-3 border-line" /> :
+            <div className="px-2.5 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-faint">Pengaturan</div>}
+          <NavLink viewTransition to="/pengaturan" className={navCls} title={collapsed ? 'Sprint, project & orang' : undefined}>
             <Settings className="h-4 w-4" />
-            Sprint, project &amp; orang
+            <span className={collapsed ? 'sr-only' : undefined}>Sprint, project &amp; orang</span>
           </NavLink>
-          <NavLink viewTransition to="/sampah" className={navCls}>
+          <NavLink viewTransition to="/sampah" className={navCls} title={collapsed ? 'Sampah' : undefined}>
             <Trash2 className="h-4 w-4" />
-            Sampah
+            <span className={collapsed ? 'sr-only' : undefined}>Sampah</span>
           </NavLink>
         </nav>
-        <div className="mt-auto space-y-3">
+        <div hidden={collapsed} className="mt-auto space-y-3 pt-4">
           <ThemeSwitch />
           <SyncStatus />
           <div className="rounded-xl border border-line bg-sunken/60 p-3 text-xs">

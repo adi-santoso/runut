@@ -104,6 +104,8 @@ Catatan khusus ala ADR ringan, supaya bisa menjawab *"kenapa dulu diputuskan beg
 
 ## E. Tampilan
 
+Di desktop, tombol di bagian atas sidebar utama menciutkan menu menjadi deretan ikon atau membuka kembali labelnya. Browser mengingat pilihan ini. Di Catatan, editor ikut melebar dan panel pohon halaman bisa diatur terpisah.
+
 ### E1. Dashboard ✅
 Sesuai mockup `mockup/dashboard-mockup.html`:
 - Ringkasan naratif periode (Pribadi / Manajemen, tombol Salin).

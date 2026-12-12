@@ -1,3 +1,12 @@
+.note-page-width {
+  max-width: 46rem;
+}
+@media (min-width: 64rem) {
+  [data-sidebar-collapsed='true'] .note-page-width {
+    /* Lebar tambahan saat sidebar utama menyusut dari 15rem ke 4rem. */
+    max-width: 57rem;
+  }
+}
 .note-sticky {
   background-color: rgb(var(--bg) / .9);
   backdrop-filter: blur(12px);
