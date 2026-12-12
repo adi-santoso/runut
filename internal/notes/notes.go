@@ -3,10 +3,26 @@
 package notes
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
+
+var idMonths = []string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
+var idWeekdays = []string{"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"}
+
+// TemplateVariables mengganti variabel tanggal dengan kalender WIB.
+func TemplateVariables(value string, day time.Time, sprint, parent string) string {
+	day = day.UTC()
+	short := fmt.Sprintf("%d %s %d", day.Day(), idMonths[int(day.Month())-1][:3], day.Year())
+	long := fmt.Sprintf("%s, %d %s %d", idWeekdays[int(day.Weekday())], day.Day(), idMonths[int(day.Month())-1], day.Year())
+	for _, pair := range [][2]string{{"{{tanggal}}", long}, {"{{tanggal_pendek}}", short}, {"{{sprint}}", sprint}, {"{{judul_induk}}", parent}} {
+		value = strings.ReplaceAll(value, pair[0], pair[1])
+	}
+	return value
+}
 
 var (
 	reImage      = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)

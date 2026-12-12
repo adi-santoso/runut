@@ -630,6 +630,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notes/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar template catatan */
+        get: operations["listNoteTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/recently-opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lima catatan terakhir dibuka */
+        get: operations["listRecentlyOpenedNotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Salin catatan menjadi template baru (catatan asal tetap ada) */
+        post: operations["makeNoteTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}/pin-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Atur urutan favorit */
+        post: operations["orderNotePin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Catat waktu terakhir halaman dibuka tanpa mengubah versi atau updated_at */
+        post: operations["markNoteOpened"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notes/{id}": {
         parameters: {
             query?: never;
@@ -647,7 +732,7 @@ export interface paths {
         head?: never;
         /**
          * Ubah catatan (wajib menyertakan `version`)
-         * @description `version` harus sama dengan versi catatan sekarang, bila tidak → **409** (`Catatan sudah berubah`).
+         * @description `version` wajib untuk perubahan isi/judul dan harus sama dengan versi catatan sekarang, bila tidak → **409** (`Catatan sudah berubah`).
          *     Setiap perubahan menaikkan `version` 1 dan memperbarui `updated_at`; PATCH tanpa field isi apa pun
          *     (hanya `version`/`source`) mengembalikan catatan apa adanya tanpa menaikkan versi.
          *     - `content` (JSON blok) wajib disertai `content_md` **dan** `content_text` (400 bila tidak).
@@ -1463,6 +1548,13 @@ export interface components {
             has_children: boolean;
             /** @description Awal teks isi (maks. 140 karakter, dipotong di batas kata) */
             snippet: string;
+            is_template: boolean;
+            /** Format: date-time */
+            pinned_at: string | null;
+            /** Format: double */
+            pinned_position: number | null;
+            /** Format: date-time */
+            opened_at: string | null;
         };
         /** @enum {string} */
         MentionKind: "project" | "person" | "pull_request" | "activity" | "decision" | "note";
@@ -1519,6 +1611,11 @@ export interface components {
             /** @description Isi Markdown; `content_text` dibuat server */
             content_md?: string;
             /**
+             * Format: int64
+             * @description Template aktif yang akan disalin; menggantikan title/content_md bila diisi
+             */
+            template_id?: number;
+            /**
              * @default api
              * @enum {string}
              */
@@ -1526,7 +1623,11 @@ export interface components {
         };
         NotePatch: {
             /** @description Versi catatan yang diubah (409 bila sudah berbeda) */
-            version: number;
+            version?: number;
+            /** @description Set atau hapus favorit; operasi metadata ini tidak mengubah version/updated_at */
+            pinned?: boolean;
+            /** @description Jadikan atau keluarkan catatan dari daftar template */
+            is_template?: boolean;
             /** @description Kosongkan appendix setelah isinya sudah dimasukkan ke content klien */
             merge_appendix?: boolean;
             title?: string;
@@ -1596,6 +1697,13 @@ export interface components {
              * @description Taruh tepat setelah saudara ini
              */
             after_id?: number;
+        };
+        NotePinOrder: {
+            /**
+             * Format: int64
+             * @description Sisipkan sebelum favorit ini; tanpa field ini jadi paling akhir
+             */
+            before_id?: number;
         };
         SearchResult: {
             /** @enum {string} */
@@ -2914,6 +3022,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Note"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNoteTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Template aktif, bawaan dan buatan pengguna */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteSummary"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRecentlyOpenedNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Terbaru dibuka dulu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteSummary"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    makeNoteTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @default web
+                     * @enum {string}
+                     */
+                    source?: "web" | "api" | "claude";
+                };
+            };
+        };
+        responses: {
+            /** @description Template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    orderNotePin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotePinOrder"];
+            };
+        };
+        responses: {
+            /** @description Pohon Catatan terbaru */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    markNoteOpened: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catatan setelah ditandai dibuka */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteSummary"];
                 };
             };
             default: components["responses"]["Problem"];

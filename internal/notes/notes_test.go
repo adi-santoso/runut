@@ -3,8 +3,18 @@ package notes
 import (
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
+
+func TestTemplateVariables(t *testing.T) {
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	got := TemplateVariables("{{tanggal}} | {{tanggal_pendek}} | {{sprint}} | {{judul_induk}}", day, "Sprint 13", "Weekly")
+	want := "Selasa, 1 Desember 2026 | 1 Des 2026 | Sprint 13 | Weekly"
+	if got != want {
+		t.Fatalf("TemplateVariables() = %q, want %q", got, want)
+	}
+}
 
 func TestMarkdownToText(t *testing.T) {
 	cases := []struct{ name, in, want string }{

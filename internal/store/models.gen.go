@@ -396,22 +396,27 @@ type Link struct {
 }
 
 type Note struct {
-	ID          int64
-	ParentID    *int64
-	Position    float64
-	Title       string
-	Icon        *string
-	Content     []byte
-	ContentMd   string
-	ContentText string
-	ProjectID   *int64
-	Version     int32
-	Source      EntrySource
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   *time.Time
-	MdAppendix  string
-	Cover       []byte
+	ID             int64
+	ParentID       *int64
+	Position       float64
+	Title          string
+	Icon           *string
+	Content        []byte
+	ContentMd      string
+	ContentText    string
+	ProjectID      *int64
+	Version        int32
+	Source         EntrySource
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	MdAppendix     string
+	Cover          []byte
+	IsTemplate     bool
+	BuiltinKey     *string
+	PinnedAt       *time.Time
+	PinnedPosition *float64
+	OpenedAt       *time.Time
 }
 
 type NoteRef struct {

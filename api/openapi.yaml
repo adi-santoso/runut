@@ -796,6 +796,87 @@ paths:
               schema: { $ref: "#/components/schemas/Note" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /notes/templates:
+    get:
+      operationId: listNoteTemplates
+      tags: [catatan]
+      summary: Daftar template catatan
+      responses:
+        "200":
+          description: Template aktif, bawaan dan buatan pengguna
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/NoteSummary" } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/recently-opened:
+    get:
+      operationId: listRecentlyOpenedNotes
+      tags: [catatan]
+      summary: Lima catatan terakhir dibuka
+      responses:
+        "200":
+          description: Terbaru dibuka dulu
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/NoteSummary" } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/{id}/template:
+    post:
+      operationId: makeNoteTemplate
+      tags: [catatan]
+      summary: Salin catatan menjadi template baru (catatan asal tetap ada)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source: { type: string, enum: [web, api, claude], default: web }
+      responses:
+        "200":
+          description: Template
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/{id}/pin-order:
+    post:
+      operationId: orderNotePin
+      tags: [catatan]
+      summary: Atur urutan favorit
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotePinOrder" }
+      responses:
+        "200":
+          description: Pohon Catatan terbaru
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoteList" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/{id}/opened:
+    post:
+      operationId: markNoteOpened
+      tags: [catatan]
+      summary: Catat waktu terakhir halaman dibuka tanpa mengubah versi atau updated_at
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Catatan setelah ditandai dibuka
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoteSummary" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /notes/{id}:
     get:
       operationId: getNote
@@ -815,7 +896,7 @@ paths:
       tags: [catatan]
       summary: Ubah catatan (wajib menyertakan `version`)
       description: |
-        `version` harus sama dengan versi catatan sekarang, bila tidak → **409** (`Catatan sudah berubah`).
+        `version` wajib untuk perubahan isi/judul dan harus sama dengan versi catatan sekarang, bila tidak → **409** (`Catatan sudah berubah`).
         Setiap perubahan menaikkan `version` 1 dan memperbarui `updated_at`; PATCH tanpa field isi apa pun
         (hanya `version`/`source`) mengembalikan catatan apa adanya tanpa menaikkan versi.
         - `content` (JSON blok) wajib disertai `content_md` **dan** `content_text` (400 bila tidak).
@@ -1651,7 +1732,7 @@ components:
 
     NoteSummary:
       type: object
-      required: [id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet]
+      required: [id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet, is_template, pinned_at, pinned_position, opened_at]
       properties:
         id: { type: integer, format: int64 }
         parent_id: { type: integer, format: int64, nullable: true, description: Null = akar }
@@ -1662,6 +1743,10 @@ components:
         updated_at: { type: string, format: date-time }
         has_children: { type: boolean }
         snippet: { type: string, description: "Awal teks isi (maks. 140 karakter, dipotong di batas kata)" }
+        is_template: { type: boolean }
+        pinned_at: { type: string, format: date-time, nullable: true }
+        pinned_position: { type: number, format: double, nullable: true }
+        opened_at: { type: string, format: date-time, nullable: true }
 
     MentionKind:
       type: string
@@ -1727,13 +1812,15 @@ components:
         title: { type: string }
         icon: { type: string }
         content_md: { type: string, description: Isi Markdown; `content_text` dibuat server }
+        template_id: { type: integer, format: int64, minimum: 1, description: Template aktif yang akan disalin; menggantikan title/content_md bila diisi }
         source: { type: string, enum: [web, api, claude], default: api }
 
     NotePatch:
       type: object
-      required: [version]
       properties:
         version: { type: integer, description: Versi catatan yang diubah (409 bila sudah berbeda) }
+        pinned: { type: boolean, description: Set atau hapus favorit; operasi metadata ini tidak mengubah version/updated_at }
+        is_template: { type: boolean, description: Jadikan atau keluarkan catatan dari daftar template }
         merge_appendix: { type: boolean, description: Kosongkan appendix setelah isinya sudah dimasukkan ke content klien }
         title: { type: string }
         icon: { type: string, description: Emoji; string kosong menghapus ikon }
@@ -1792,6 +1879,11 @@ components:
         parent_id: { type: integer, format: int64, nullable: true, description: Induk baru; kosong/null = akar }
         before_id: { type: integer, format: int64, description: Taruh tepat sebelum saudara ini }
         after_id: { type: integer, format: int64, description: Taruh tepat setelah saudara ini }
+
+    NotePinOrder:
+      type: object
+      properties:
+        before_id: { type: integer, format: int64, description: Sisipkan sebelum favorit ini; tanpa field ini jadi paling akhir }
 
     SearchResult:
       type: object

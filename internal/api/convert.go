@@ -201,7 +201,7 @@ func toSyncRun(r store.SyncRun) SyncRun {
 func toNoteSummary(r store.ListNotesRow) NoteSummary {
 	return NoteSummary{Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon,
 		ProjectId: r.ProjectID, UpdatedAt: r.UpdatedAt, HasChildren: r.HasChildren,
-		Snippet: notes.Snippet(r.SnippetSrc, snippetLen)}
+		Snippet: notes.Snippet(r.SnippetSrc, snippetLen), IsTemplate: r.IsTemplate, PinnedAt: r.PinnedAt, PinnedPosition: r.PinnedPosition, OpenedAt: r.OpenedAt}
 }
 
 func toNote(r store.GetNoteRow, ancestors []store.NoteAncestorsRow) (Note, error) {
@@ -226,7 +226,7 @@ func toNote(r store.GetNoteRow, ancestors []store.NoteAncestorsRow) (Note, error
 	}
 	return Note{
 		Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon, ProjectId: r.ProjectID,
-		UpdatedAt: r.UpdatedAt, HasChildren: r.HasChildren, Snippet: notes.Snippet(r.ContentText, snippetLen),
+		UpdatedAt: r.UpdatedAt, HasChildren: r.HasChildren, Snippet: notes.Snippet(r.ContentText, snippetLen), IsTemplate: r.IsTemplate, PinnedAt: r.PinnedAt, PinnedPosition: r.PinnedPosition, OpenedAt: r.OpenedAt,
 		Content: content, ContentMd: r.ContentMd, MdAppendix: r.MdAppendix, Cover: cover, Version: int(r.Version), Source: NoteSource(r.Source),
 		CreatedAt: r.CreatedAt,
 		Breadcrumbs: mapSlice(ancestors, func(a store.NoteAncestorsRow) NoteBreadcrumb {

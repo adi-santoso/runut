@@ -10,6 +10,25 @@ import (
 	"time"
 )
 
+const createNoteTemplateCopy = `-- name: CreateNoteTemplateCopy :one
+INSERT INTO notes (parent_id, position, title, icon, content, content_md, content_text, source, project_id, is_template)
+SELECT NULL, (SELECT coalesce(max(position), 0) + 1 FROM notes WHERE is_template), n.title, n.icon, n.content, n.content_md, n.content_text, $2, n.project_id, true
+FROM notes n WHERE n.id = $1 AND n.deleted_at IS NULL
+RETURNING id
+`
+
+type CreateNoteTemplateCopyParams struct {
+	ID     int64
+	Source EntrySource
+}
+
+func (q *Queries) CreateNoteTemplateCopy(ctx context.Context, arg CreateNoteTemplateCopyParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createNoteTemplateCopy, arg.ID, arg.Source)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const detachNoteFromTrashedParent = `-- name: DetachNoteFromTrashedParent :exec
 UPDATE notes SET parent_id = NULL,
     position = (SELECT coalesce(max(r.position), 0) + 1 FROM notes r WHERE r.parent_id IS NULL AND r.deleted_at IS NULL)
@@ -23,30 +42,35 @@ func (q *Queries) DetachNoteFromTrashedParent(ctx context.Context, id int64) err
 }
 
 const getNote = `-- name: GetNote :one
-SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix, n.cover,
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix, n.cover, n.is_template, n.builtin_key, n.pinned_at, n.pinned_position, n.opened_at,
        EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children
 FROM notes n
 WHERE n.id = $1 AND n.deleted_at IS NULL
 `
 
 type GetNoteRow struct {
-	ID          int64
-	ParentID    *int64
-	Position    float64
-	Title       string
-	Icon        *string
-	Content     []byte
-	ContentMd   string
-	ContentText string
-	ProjectID   *int64
-	Version     int32
-	Source      EntrySource
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   *time.Time
-	MdAppendix  string
-	Cover       []byte
-	HasChildren bool
+	ID             int64
+	ParentID       *int64
+	Position       float64
+	Title          string
+	Icon           *string
+	Content        []byte
+	ContentMd      string
+	ContentText    string
+	ProjectID      *int64
+	Version        int32
+	Source         EntrySource
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	MdAppendix     string
+	Cover          []byte
+	IsTemplate     bool
+	BuiltinKey     *string
+	PinnedAt       *time.Time
+	PinnedPosition *float64
+	OpenedAt       *time.Time
+	HasChildren    bool
 }
 
 func (q *Queries) GetNote(ctx context.Context, id int64) (GetNoteRow, error) {
@@ -69,13 +93,18 @@ func (q *Queries) GetNote(ctx context.Context, id int64) (GetNoteRow, error) {
 		&i.DeletedAt,
 		&i.MdAppendix,
 		&i.Cover,
+		&i.IsTemplate,
+		&i.BuiltinKey,
+		&i.PinnedAt,
+		&i.PinnedPosition,
+		&i.OpenedAt,
 		&i.HasChildren,
 	)
 	return i, err
 }
 
 const getNoteForUpdate = `-- name: GetNoteForUpdate :one
-SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix, n.cover,
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix, n.cover, n.is_template, n.builtin_key, n.pinned_at, n.pinned_position, n.opened_at,
        EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children
 FROM notes n
 WHERE n.id = $1 AND n.deleted_at IS NULL
@@ -83,23 +112,28 @@ FOR UPDATE
 `
 
 type GetNoteForUpdateRow struct {
-	ID          int64
-	ParentID    *int64
-	Position    float64
-	Title       string
-	Icon        *string
-	Content     []byte
-	ContentMd   string
-	ContentText string
-	ProjectID   *int64
-	Version     int32
-	Source      EntrySource
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   *time.Time
-	MdAppendix  string
-	Cover       []byte
-	HasChildren bool
+	ID             int64
+	ParentID       *int64
+	Position       float64
+	Title          string
+	Icon           *string
+	Content        []byte
+	ContentMd      string
+	ContentText    string
+	ProjectID      *int64
+	Version        int32
+	Source         EntrySource
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	MdAppendix     string
+	Cover          []byte
+	IsTemplate     bool
+	BuiltinKey     *string
+	PinnedAt       *time.Time
+	PinnedPosition *float64
+	OpenedAt       *time.Time
+	HasChildren    bool
 }
 
 func (q *Queries) GetNoteForUpdate(ctx context.Context, id int64) (GetNoteForUpdateRow, error) {
@@ -122,6 +156,72 @@ func (q *Queries) GetNoteForUpdate(ctx context.Context, id int64) (GetNoteForUpd
 		&i.DeletedAt,
 		&i.MdAppendix,
 		&i.Cover,
+		&i.IsTemplate,
+		&i.BuiltinKey,
+		&i.PinnedAt,
+		&i.PinnedPosition,
+		&i.OpenedAt,
+		&i.HasChildren,
+	)
+	return i, err
+}
+
+const getNoteTemplate = `-- name: GetNoteTemplate :one
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix, n.cover, n.is_template, n.builtin_key, n.pinned_at, n.pinned_position, n.opened_at,
+       EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children
+FROM notes n WHERE n.id = $1 AND n.deleted_at IS NULL AND n.is_template
+`
+
+type GetNoteTemplateRow struct {
+	ID             int64
+	ParentID       *int64
+	Position       float64
+	Title          string
+	Icon           *string
+	Content        []byte
+	ContentMd      string
+	ContentText    string
+	ProjectID      *int64
+	Version        int32
+	Source         EntrySource
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	MdAppendix     string
+	Cover          []byte
+	IsTemplate     bool
+	BuiltinKey     *string
+	PinnedAt       *time.Time
+	PinnedPosition *float64
+	OpenedAt       *time.Time
+	HasChildren    bool
+}
+
+func (q *Queries) GetNoteTemplate(ctx context.Context, id int64) (GetNoteTemplateRow, error) {
+	row := q.db.QueryRow(ctx, getNoteTemplate, id)
+	var i GetNoteTemplateRow
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Position,
+		&i.Title,
+		&i.Icon,
+		&i.Content,
+		&i.ContentMd,
+		&i.ContentText,
+		&i.ProjectID,
+		&i.Version,
+		&i.Source,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.MdAppendix,
+		&i.Cover,
+		&i.IsTemplate,
+		&i.BuiltinKey,
+		&i.PinnedAt,
+		&i.PinnedPosition,
+		&i.OpenedAt,
 		&i.HasChildren,
 	)
 	return i, err
@@ -150,6 +250,41 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (int64, 
 		arg.Position,
 		arg.Title,
 		arg.Icon,
+		arg.ContentMd,
+		arg.ContentText,
+		arg.Source,
+		arg.ProjectID,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertNoteFromTemplate = `-- name: InsertNoteFromTemplate :one
+INSERT INTO notes (parent_id, position, title, icon, content, content_md, content_text, source, project_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id
+`
+
+type InsertNoteFromTemplateParams struct {
+	ParentID    *int64
+	Position    float64
+	Title       string
+	Icon        *string
+	Content     []byte
+	ContentMd   string
+	ContentText string
+	Source      EntrySource
+	ProjectID   *int64
+}
+
+func (q *Queries) InsertNoteFromTemplate(ctx context.Context, arg InsertNoteFromTemplateParams) (int64, error) {
+	row := q.db.QueryRow(ctx, insertNoteFromTemplate,
+		arg.ParentID,
+		arg.Position,
+		arg.Title,
+		arg.Icon,
+		arg.Content,
 		arg.ContentMd,
 		arg.ContentText,
 		arg.Source,
@@ -205,7 +340,7 @@ WITH candidates AS (
     SELECT 'note', n.id, coalesce(nullif(n.title, ''), 'Tanpa judul'), 'Catatan', n.icon,
            CASE WHEN lower(n.title) = lower($2::text) THEN 0 ELSE 1 END, n.updated_at
     FROM notes n
-    WHERE n.deleted_at IS NULL AND ($2::text = '' OR n.title ILIKE $3::text OR n.content_text ILIKE $3::text)
+    WHERE n.deleted_at IS NULL AND NOT n.is_template AND ($2::text = '' OR n.title ILIKE $3::text OR n.content_text ILIKE $3::text)
 ), ranked AS (
     SELECT kind, id, label, sublabel, icon, relevance, sort_at, row_number() OVER (PARTITION BY kind ORDER BY relevance, sort_at DESC, id DESC) AS rank FROM candidates
 )
@@ -256,11 +391,11 @@ func (q *Queries) ListMentionSuggestions(ctx context.Context, arg ListMentionSug
 }
 
 const listNoteBacklinks = `-- name: ListNoteBacklinks :many
-SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.project_id, n.updated_at,
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.project_id, n.updated_at, n.is_template, n.pinned_at, n.pinned_position, n.opened_at,
        EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children,
        left(n.content_text, 1000)::text AS snippet_src
 FROM note_refs r JOIN notes n ON n.id = r.note_id
-WHERE r.kind = $1 AND r.ref_id = $2 AND n.deleted_at IS NULL
+WHERE r.kind = $1 AND r.ref_id = $2 AND n.deleted_at IS NULL AND NOT n.is_template
   AND NOT (r.kind = 'note' AND r.ref_id = n.id)
 ORDER BY n.updated_at DESC, n.id DESC
 `
@@ -271,15 +406,19 @@ type ListNoteBacklinksParams struct {
 }
 
 type ListNoteBacklinksRow struct {
-	ID          int64
-	ParentID    *int64
-	Position    float64
-	Title       string
-	Icon        *string
-	ProjectID   *int64
-	UpdatedAt   time.Time
-	HasChildren bool
-	SnippetSrc  string
+	ID             int64
+	ParentID       *int64
+	Position       float64
+	Title          string
+	Icon           *string
+	ProjectID      *int64
+	UpdatedAt      time.Time
+	IsTemplate     bool
+	PinnedAt       *time.Time
+	PinnedPosition *float64
+	OpenedAt       *time.Time
+	HasChildren    bool
+	SnippetSrc     string
 }
 
 func (q *Queries) ListNoteBacklinks(ctx context.Context, arg ListNoteBacklinksParams) ([]ListNoteBacklinksRow, error) {
@@ -299,6 +438,10 @@ func (q *Queries) ListNoteBacklinks(ctx context.Context, arg ListNoteBacklinksPa
 			&i.Icon,
 			&i.ProjectID,
 			&i.UpdatedAt,
+			&i.IsTemplate,
+			&i.PinnedAt,
+			&i.PinnedPosition,
+			&i.OpenedAt,
 			&i.HasChildren,
 			&i.SnippetSrc,
 		); err != nil {
@@ -345,6 +488,7 @@ func (q *Queries) ListNoteParents(ctx context.Context) ([]ListNoteParentsRow, er
 const listNoteSiblings = `-- name: ListNoteSiblings :many
 SELECT id, position FROM notes
 WHERE deleted_at IS NULL
+  AND NOT is_template
   AND parent_id IS NOT DISTINCT FROM $1::bigint
   AND id <> $2::bigint
 ORDER BY position, id
@@ -381,6 +525,64 @@ func (q *Queries) ListNoteSiblings(ctx context.Context, arg ListNoteSiblingsPara
 	return items, nil
 }
 
+const listNoteTemplates = `-- name: ListNoteTemplates :many
+SELECT id, parent_id, position, title, icon, project_id, updated_at, is_template, pinned_at, pinned_position, opened_at,
+       EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children,
+       left(n.content_text, 1000)::text AS snippet_src
+FROM notes n WHERE n.deleted_at IS NULL AND n.is_template
+ORDER BY builtin_key NULLS LAST, title, id
+`
+
+type ListNoteTemplatesRow struct {
+	ID             int64
+	ParentID       *int64
+	Position       float64
+	Title          string
+	Icon           *string
+	ProjectID      *int64
+	UpdatedAt      time.Time
+	IsTemplate     bool
+	PinnedAt       *time.Time
+	PinnedPosition *float64
+	OpenedAt       *time.Time
+	HasChildren    bool
+	SnippetSrc     string
+}
+
+func (q *Queries) ListNoteTemplates(ctx context.Context) ([]ListNoteTemplatesRow, error) {
+	rows, err := q.db.Query(ctx, listNoteTemplates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNoteTemplatesRow
+	for rows.Next() {
+		var i ListNoteTemplatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Position,
+			&i.Title,
+			&i.Icon,
+			&i.ProjectID,
+			&i.UpdatedAt,
+			&i.IsTemplate,
+			&i.PinnedAt,
+			&i.PinnedPosition,
+			&i.OpenedAt,
+			&i.HasChildren,
+			&i.SnippetSrc,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNotes = `-- name: ListNotes :many
 WITH RECURSIVE visible AS (
     SELECT n.id, n.parent_id FROM notes n
@@ -390,25 +592,31 @@ WITH RECURSIVE visible AS (
     SELECT p.id, p.parent_id FROM notes p JOIN visible v ON v.parent_id = p.id
     WHERE p.deleted_at IS NULL
 )
-SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.project_id, n.updated_at,
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.project_id, n.updated_at, n.is_template, n.pinned_at, n.pinned_position, n.opened_at,
        EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children,
        left(n.content_text, 1000)::text AS snippet_src
 FROM notes n
 WHERE n.deleted_at IS NULL
+  AND NOT n.is_template
+  AND NOT n.is_template
   AND ($1::bigint IS NULL OR n.id IN (SELECT id FROM visible))
 ORDER BY n.parent_id NULLS FIRST, n.position, n.id
 `
 
 type ListNotesRow struct {
-	ID          int64
-	ParentID    *int64
-	Position    float64
-	Title       string
-	Icon        *string
-	ProjectID   *int64
-	UpdatedAt   time.Time
-	HasChildren bool
-	SnippetSrc  string
+	ID             int64
+	ParentID       *int64
+	Position       float64
+	Title          string
+	Icon           *string
+	ProjectID      *int64
+	UpdatedAt      time.Time
+	IsTemplate     bool
+	PinnedAt       *time.Time
+	PinnedPosition *float64
+	OpenedAt       *time.Time
+	HasChildren    bool
+	SnippetSrc     string
 }
 
 // Semua catatan aktif untuk pohon; snippet_src = awal teks polos (dipotong di Go).
@@ -429,6 +637,10 @@ func (q *Queries) ListNotes(ctx context.Context, projectID *int64) ([]ListNotesR
 			&i.Icon,
 			&i.ProjectID,
 			&i.UpdatedAt,
+			&i.IsTemplate,
+			&i.PinnedAt,
+			&i.PinnedPosition,
+			&i.OpenedAt,
 			&i.HasChildren,
 			&i.SnippetSrc,
 		); err != nil {
@@ -440,6 +652,114 @@ func (q *Queries) ListNotes(ctx context.Context, projectID *int64) ([]ListNotesR
 		return nil, err
 	}
 	return items, nil
+}
+
+const listPinnedNotes = `-- name: ListPinnedNotes :many
+SELECT id, pinned_position FROM notes WHERE pinned_at IS NOT NULL AND deleted_at IS NULL AND NOT is_template ORDER BY pinned_position, id
+`
+
+type ListPinnedNotesRow struct {
+	ID             int64
+	PinnedPosition *float64
+}
+
+func (q *Queries) ListPinnedNotes(ctx context.Context) ([]ListPinnedNotesRow, error) {
+	rows, err := q.db.Query(ctx, listPinnedNotes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPinnedNotesRow
+	for rows.Next() {
+		var i ListPinnedNotesRow
+		if err := rows.Scan(&i.ID, &i.PinnedPosition); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecentOpenedNotes = `-- name: ListRecentOpenedNotes :many
+SELECT id, parent_id, position, title, icon, project_id, updated_at, is_template, pinned_at, pinned_position, opened_at,
+       EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children,
+       left(content_text, 1000)::text AS snippet_src
+FROM notes n WHERE deleted_at IS NULL AND NOT is_template AND opened_at IS NOT NULL
+ORDER BY opened_at DESC, id DESC LIMIT $1
+`
+
+type ListRecentOpenedNotesRow struct {
+	ID             int64
+	ParentID       *int64
+	Position       float64
+	Title          string
+	Icon           *string
+	ProjectID      *int64
+	UpdatedAt      time.Time
+	IsTemplate     bool
+	PinnedAt       *time.Time
+	PinnedPosition *float64
+	OpenedAt       *time.Time
+	HasChildren    bool
+	SnippetSrc     string
+}
+
+func (q *Queries) ListRecentOpenedNotes(ctx context.Context, limit int32) ([]ListRecentOpenedNotesRow, error) {
+	rows, err := q.db.Query(ctx, listRecentOpenedNotes, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecentOpenedNotesRow
+	for rows.Next() {
+		var i ListRecentOpenedNotesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Position,
+			&i.Title,
+			&i.Icon,
+			&i.ProjectID,
+			&i.UpdatedAt,
+			&i.IsTemplate,
+			&i.PinnedAt,
+			&i.PinnedPosition,
+			&i.OpenedAt,
+			&i.HasChildren,
+			&i.SnippetSrc,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockNotePinOrder = `-- name: LockNotePinOrder :exec
+SELECT pg_advisory_xact_lock(815047321)
+`
+
+func (q *Queries) LockNotePinOrder(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockNotePinOrder)
+	return err
+}
+
+const markNoteOpened = `-- name: MarkNoteOpened :execrows
+UPDATE notes SET opened_at = now() WHERE id = $1 AND deleted_at IS NULL AND NOT is_template
+`
+
+func (q *Queries) MarkNoteOpened(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, markNoteOpened, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const moveNote = `-- name: MoveNote :execrows
@@ -589,6 +909,42 @@ func (q *Queries) RestoreNoteTree(ctx context.Context, id int64) (int64, error) 
 	return result.RowsAffected(), nil
 }
 
+const setNotePinned = `-- name: SetNotePinned :execrows
+UPDATE notes SET pinned_at = CASE WHEN $1::bool THEN coalesce(pinned_at, now()) ELSE NULL END,
+    pinned_position = CASE WHEN $1::bool THEN coalesce(pinned_position, (SELECT coalesce(max(pinned_position), 0) + 1 FROM notes WHERE pinned_at IS NOT NULL AND notes.id <> $2::bigint)) ELSE NULL END
+WHERE id = $2::bigint AND deleted_at IS NULL AND NOT is_template
+`
+
+type SetNotePinnedParams struct {
+	Pinned bool
+	ID     int64
+}
+
+func (q *Queries) SetNotePinned(ctx context.Context, arg SetNotePinnedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setNotePinned, arg.Pinned, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setNotePinnedPosition = `-- name: SetNotePinnedPosition :execrows
+UPDATE notes SET pinned_position = $2 WHERE id = $1 AND pinned_at IS NOT NULL AND deleted_at IS NULL
+`
+
+type SetNotePinnedPositionParams struct {
+	ID             int64
+	PinnedPosition *float64
+}
+
+func (q *Queries) SetNotePinnedPosition(ctx context.Context, arg SetNotePinnedPositionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setNotePinnedPosition, arg.ID, arg.PinnedPosition)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setNotePosition = `-- name: SetNotePosition :exec
 UPDATE notes SET position = $2 WHERE id = $1
 `
@@ -631,10 +987,11 @@ UPDATE notes SET
     md_appendix  = CASE WHEN $8::bool THEN $9::text ELSE md_appendix END,
     cover        = CASE WHEN $10::bool THEN $11::jsonb ELSE cover END,
     project_id   = CASE WHEN $12::bool THEN $13::bigint ELSE project_id END,
-    source       = coalesce($14::entry_source, source),
+    is_template  = coalesce($14::bool, is_template),
+    source       = coalesce($15::entry_source, source),
     version      = version + 1,
     updated_at   = now()
-WHERE id = $15::bigint AND version = $16::int AND deleted_at IS NULL
+WHERE id = $16::bigint AND version = $17::int AND deleted_at IS NULL
 `
 
 type UpdateNoteParams struct {
@@ -651,6 +1008,7 @@ type UpdateNoteParams struct {
 	Cover       []byte
 	SetProject  bool
 	ProjectID   *int64
+	IsTemplate  *bool
 	Source      *EntrySource
 	ID          int64
 	Version     int32
@@ -672,10 +1030,29 @@ func (q *Queries) UpdateNote(ctx context.Context, arg UpdateNoteParams) (int64, 
 		arg.Cover,
 		arg.SetProject,
 		arg.ProjectID,
+		arg.IsTemplate,
 		arg.Source,
 		arg.ID,
 		arg.Version,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateNoteTemplateStatus = `-- name: UpdateNoteTemplateStatus :execrows
+UPDATE notes SET is_template = $2, updated_at = now()
+WHERE id = $1 AND deleted_at IS NULL AND builtin_key IS NULL
+`
+
+type UpdateNoteTemplateStatusParams struct {
+	ID         int64
+	IsTemplate bool
+}
+
+func (q *Queries) UpdateNoteTemplateStatus(ctx context.Context, arg UpdateNoteTemplateStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateNoteTemplateStatus, arg.ID, arg.IsTemplate)
 	if err != nil {
 		return 0, err
 	}

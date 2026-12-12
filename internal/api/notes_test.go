@@ -89,7 +89,7 @@ func TestNoteRefsTersinkronSaatBuatDanUbah(t *testing.T) {
 		t.Fatalf("refs setelah create = %d, err=%v; mau 2", count, err)
 	}
 	updatedMD := "[PR](catatanku://pull_request/43)"
-	updated, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: n.Version, ContentMd: &updatedMD}})
+	updated, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: &n.Version, ContentMd: &updatedMD}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestAppendNoteMenjagaKontenRefsDanVersi(t *testing.T) {
 	base := "Isi asli"
 	text := base
 	blocks := []map[string]interface{}{{"type": "paragraph", "content": []interface{}{map[string]interface{}{"type": "text", "text": base}}}}
-	updated, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: n.Version, Content: &blocks, ContentMd: &base, ContentText: &text}})
+	updated, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: &n.Version, Content: &blocks, ContentMd: &base, ContentText: &text}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestPatchMenjagaAtauMenggabungAppendixSecaraAtomik(t *testing.T) {
 	base := "Isi lokal baru"
 	clientText := "Isi lokal baru"
 	blocks := []map[string]interface{}{{"type": "paragraph"}}
-	patched, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: n.Version, Content: &blocks, ContentMd: &base, ContentText: &clientText}})
+	patched, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: &n.Version, Content: &blocks, ContentMd: &base, ContentText: &clientText}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestPatchMenjagaAtauMenggabungAppendixSecaraAtomik(t *testing.T) {
 	mergedText := notes.MarkdownToText(mergedMD)
 	staleVersion := n.Version - 1
 	merge := true
-	_, err = s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: staleVersion, Content: &blocks, ContentMd: &mergedMD, ContentText: &mergedText, MergeAppendix: &merge}})
+	_, err = s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: &staleVersion, Content: &blocks, ContentMd: &mergedMD, ContentText: &mergedText, MergeAppendix: &merge}})
 	if statusOf(err) != http.StatusConflict {
 		t.Fatalf("PATCH merge berversi lama = %v, mau 409", err)
 	}
@@ -196,7 +196,7 @@ func TestPatchMenjagaAtauMenggabungAppendixSecaraAtomik(t *testing.T) {
 		t.Fatalf("409 seharusnya menjaga appendix: %+v, %v", now, err)
 	}
 	n = Note(now.(GetNote200JSONResponse))
-	merged, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: n.Version, Content: &blocks, ContentMd: &mergedMD, ContentText: &mergedText, MergeAppendix: &merge}})
+	merged, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: &n.Version, Content: &blocks, ContentMd: &mergedMD, ContentText: &mergedText, MergeAppendix: &merge}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestNoteProjectDiwariskanDanFilterMempertahankanInduk(t *testing.T) {
 	})
 	root := s.testCreate(t, "[UJI-TES] project root", nil)
 	title := root.Title
-	_, err = s.UpdateNote(ctx, UpdateNoteRequestObject{Id: root.Id, Body: &NotePatch{Version: root.Version, Title: &title, ProjectId: NullableInt64{Set: true, Value: &projectID}}})
+	_, err = s.UpdateNote(ctx, UpdateNoteRequestObject{Id: root.Id, Body: &NotePatch{Version: &root.Version, Title: &title, ProjectId: NullableInt64{Set: true, Value: &projectID}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,10 +336,10 @@ func TestCatatanPohonSampahDanVersi(t *testing.T) {
 
 	// versi salah → 409; Markdown saja → content NULL + content_text dari server
 	md := "# Judul\n- [x] **tebal** kata"
-	if _, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: a.Id, Body: &NotePatch{Version: 99, ContentMd: &md}}); statusOf(err) != 409 {
+	if _, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: a.Id, Body: &NotePatch{Version: ptr(99), ContentMd: &md}}); statusOf(err) != 409 {
 		t.Fatalf("mau 409, dapat %v", err)
 	}
-	ur, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: a.Id, Body: &NotePatch{Version: 1, ContentMd: &md}})
+	ur, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: a.Id, Body: &NotePatch{Version: ptr(1), ContentMd: &md}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,11 +349,11 @@ func TestCatatanPohonSampahDanVersi(t *testing.T) {
 	}
 	// content tanpa content_text → 400
 	blocks := []map[string]interface{}{{"type": "paragraph"}}
-	if _, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: a.Id, Body: &NotePatch{Version: 2, Content: &blocks, ContentMd: &md}}); statusOf(err) != 400 {
+	if _, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: a.Id, Body: &NotePatch{Version: ptr(2), Content: &blocks, ContentMd: &md}}); statusOf(err) != 400 {
 		t.Fatalf("mau 400, dapat %v", err)
 	}
 	// tanpa perubahan → versi tetap
-	nr, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: a.Id, Body: &NotePatch{Version: 2}})
+	nr, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: a.Id, Body: &NotePatch{Version: ptr(2)}})
 	if err != nil || Note(nr.(UpdateNote200JSONResponse)).Version != 2 {
 		t.Fatalf("tanpa perubahan: %v", err)
 	}
