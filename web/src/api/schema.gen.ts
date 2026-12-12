@@ -1482,6 +1482,8 @@ export interface components {
             title: string;
             /** @description Hanya untuk note — jumlah turunan yang ikut terhapus */
             children?: number | null;
+            /** @description Emoji catatan */
+            icon?: string | null;
             /** Format: date-time */
             deleted_at: string;
             /** Format: date-time */

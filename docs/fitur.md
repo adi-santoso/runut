@@ -36,8 +36,8 @@ Status tiap fitur: ✅ disetujui · ⏳ nanti (bukan versi pertama). Semua fitur
 ## B. Pencatatan
 
 ### B1. Kegiatan ✅
-Satu catatan = satu kegiatan non-PR.
-- Field: tanggal, **jam mulai–selesai (opsional; durasi dihitung otomatis)** atau durasi saja, project, kategori, judul, orang yang terlibat (opsional), status, catatan (markdown), link (bisa lebih dari satu), tag (opsional).
+Setiap kegiatan merekam satu aktivitas kerja di luar review PR.
+- Field: tanggal, **jam mulai–selesai (opsional; durasi dihitung otomatis)** atau durasi saja, project, kategori, judul, orang yang terlibat (opsional), status, keterangan (Markdown), link (bisa lebih dari satu), tag (opsional).
 - **Status default `Done`** — yang dicatat dianggap sudah dikerjakan.
 - Bisa diedit, dihapus (soft delete), diduplikasi (untuk kegiatan rutin seperti meeting mingguan).
 
@@ -180,3 +180,13 @@ Sesuai mockup `mockup/dashboard-mockup.html`:
 - Tautan ke task ClickUp.
 - Statistik jangka panjang (tren per bulan/kuartal, project paling banyak menyita waktu).
 - Ringkasan AI langsung dari aplikasi.
+
+---
+
+## J. Catatan
+
+### J1. Halaman dan editor blok ✅
+
+- Halaman bersarang dengan ikon emoji, breadcrumb, pengurutan lewat drag, dan panel pohon.
+- Editor blok dengan simpan otomatis, resolusi konflik, dan konversi Markdown dari API.
+- Buka dari pencarian global ⌘/, pulihkan lewat Sampah, salin tautan, dan ekspor Markdown.

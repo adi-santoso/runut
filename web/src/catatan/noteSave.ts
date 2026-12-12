@@ -64,6 +64,8 @@ class NoteSave {
     return this.latest
   }
 
+  markdown = () => this.fields().content_md ?? this.latest.content_md
+
   private storeDraft() {
     try {
       const fields = this.fields()
@@ -250,5 +252,5 @@ export function useNoteSave(note: Note) {
       detach()
     }
   }, [client, save])
-  return { ...snapshot, initialEditorNote, change: save.change, flush: save.flush, resolve: save.resolve }
+  return { ...snapshot, initialEditorNote, markdown: save.markdown, change: save.change, flush: save.flush, resolve: save.resolve }
 }

@@ -1,6 +1,6 @@
 ---
 name: tracker-aktivitas
-description: Mencatat & membaca log kerja tech lead lewat API lokal catatanku (http://localhost:7777). Pakai saat user minta "catat …", "catat progres …", "tambah kegiatan/todo/keputusan", "cek/update PR ku hari ini", "PR mana yang perlu kureview", "tanggal X ngapain", "todo apa yang belum selesai", "ringkasan/laporan sprint N atau bulan X".
+description: Mencatat & membaca log kerja tech lead lewat API lokal catatanku (http://localhost:7777). Pakai saat user minta "catat …", "catat progres …", "tambah kegiatan/todo/keputusan", "cek/update PR ku hari ini", "PR mana yang perlu kureview", "tanggal X ngapain", "todo apa yang belum selesai", "ringkasan/laporan sprint N atau bulan X", "buat catatan …", "tulis di catatan X", atau "baca catatan X".
 ---
 
 # catatanku — log kerja tech lead (lewat API)
@@ -99,3 +99,18 @@ ambil data dari `/stats/summary`, `/timeline`, `/pull-requests` lalu tulis sendi
 - Master data: `/projects` (+ pola repo GitHub `/projects/{id}/repos`), `/categories`, `/people`.
 - Sampah: `GET /trash`, pulihkan `POST /activities/{id}/restore` / `POST /decisions/{id}/restore`.
 - Backup database harian 03:00 (`GET /backups`, `POST /backups` untuk backup sekarang).
+
+## Catatan
+
+Gunakan halaman Catatan untuk permintaan seperti "buat catatan …", "tulis di catatan X", atau "baca catatan X". Perintah singkat "catat …" tetap membuat kegiatan.
+
+```bash
+curl -fsS "$B/notes" | jq '.items[] | {id, parent_id, title}'
+curl -fsS "$B/notes/42" | jq '{title, version, content_md}'
+curl -fsS -X POST "$B/notes" -H 'content-type: application/json' \
+  -d '{"title":"Catatan desain","content_md":"## Agenda\n\nIsi catatan","source":"claude"}'
+curl -fsS -X PATCH "$B/notes/42" -H 'content-type: application/json' \
+  -d '{"version":3,"title":"Catatan desain terbaru","source":"claude"}'
+```
+
+Tentukan `parent_id` saat membuat subhalaman. Saat mengubah halaman, ambil `version` dari GET. Bila PATCH mengembalikan 409, baca ulang isi dan versinya sebelum menyesuaikan perubahan. PATCH dengan `content_md` mengganti seluruh isi dan format blok kaya dapat hilang.

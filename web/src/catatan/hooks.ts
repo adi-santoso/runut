@@ -13,6 +13,20 @@ const structure = { id: 'note-tree' }
 
 export const noteTitle = (note: Pick<NoteSummary, 'title'>) => note.title.trim() || 'Tanpa judul'
 
+export function notePath(note: NoteSummary, byId: Map<number, NoteSummary>) {
+  const titles: string[] = []
+  const visited = new Set([note.id])
+  let id = note.parent_id
+  while (id !== null && !visited.has(id)) {
+    const parent = byId.get(id)
+    if (!parent) break
+    titles.unshift(noteTitle(parent))
+    visited.add(id)
+    id = parent.parent_id
+  }
+  return titles.join(' › ')
+}
+
 export async function getNoteTree(signal?: AbortSignal) {
   return (await unwrap(api.GET('/notes', { signal }))).items
 }
@@ -89,10 +103,9 @@ function moveLocally(items: NoteSummary[], id: number, body: NoteMove) {
   return withChildren(items.map((item) => ordered.get(item.id) ?? item))
 }
 
-export function useNoteActions() {
+export function useCreateNote() {
   const client = useQueryClient()
-  const syncTree = async () => client.setQueryData(noteTreeKey, await getNoteTree())
-  const create = useMutation({
+  return useMutation({
     scope: structure,
     mutationFn: async (input: Schemas['NoteCreate']) => {
       await client.cancelQueries({ queryKey: noteTreeKey })
@@ -105,6 +118,12 @@ export function useNoteActions() {
       return note
     },
   })
+}
+
+export function useNoteActions() {
+  const client = useQueryClient()
+  const syncTree = async () => client.setQueryData(noteTreeKey, await getNoteTree())
+  const create = useCreateNote()
   const patch = useMutation({
     mutationFn: ({ id, body }: { id: number; body: NotePatch }) => patchNote(id, body),
     onSuccess: (note) => cacheNote(client, note),

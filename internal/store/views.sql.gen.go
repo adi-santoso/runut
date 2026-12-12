@@ -151,14 +151,14 @@ WITH RECURSIVE note_tree AS (
     UNION ALL
     SELECT nt.root_id, c.id, nt.deleted_at FROM note_tree nt JOIN notes c ON c.parent_id = nt.id AND c.deleted_at = nt.deleted_at
 )
-SELECT kind, id, date, title, deleted_at, children FROM (
-    SELECT 'activity'::text AS kind, id, date, title, deleted_at::timestamptz AS deleted_at, NULL::int AS children
+SELECT kind, id, date, title, deleted_at, children, icon FROM (
+    SELECT 'activity'::text AS kind, id, date, title, deleted_at::timestamptz AS deleted_at, NULL::int AS children, NULL::text AS icon
     FROM activities WHERE deleted_at IS NOT NULL
     UNION ALL
-    SELECT 'decision', id, date, title, deleted_at, NULL::int FROM decisions WHERE deleted_at IS NOT NULL
+    SELECT 'decision', id, date, title, deleted_at, NULL::int, NULL::text FROM decisions WHERE deleted_at IS NOT NULL
     UNION ALL
     SELECT 'note', n.id, n.updated_at::date, coalesce(nullif(n.title, ''), 'Tanpa judul'), n.deleted_at,
-           (SELECT count(*)::int - 1 FROM note_tree nt WHERE nt.root_id = n.id)
+           (SELECT count(*)::int - 1 FROM note_tree nt WHERE nt.root_id = n.id), n.icon
     FROM notes n
     WHERE n.deleted_at IS NOT NULL
       AND (n.parent_id IS NULL
@@ -174,6 +174,7 @@ type ListTrashRow struct {
 	Title     string
 	DeletedAt time.Time
 	Children  *int32
+	Icon      *string
 }
 
 // Catatan: hanya akar subpohon yang dihapus; children = jumlah turunan yang ikut terhapus.
@@ -193,6 +194,7 @@ func (q *Queries) ListTrash(ctx context.Context) ([]ListTrashRow, error) {
 			&i.Title,
 			&i.DeletedAt,
 			&i.Children,
+			&i.Icon,
 		); err != nil {
 			return nil, err
 		}

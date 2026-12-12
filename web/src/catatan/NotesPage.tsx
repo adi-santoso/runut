@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { PanelLeftOpen } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import type { Schemas } from '@/api/client'
 import { Button, Dialog, ErrorText } from '@/components/ui'
 import NoteDetail from './NoteDetail'
@@ -38,6 +38,7 @@ export default function NotesPage() {
   const { id: param } = useParams()
   const activeId = param && /^\d+$/.test(param) && Number.isSafeInteger(Number(param)) && Number(param) > 0 ? Number(param) : undefined
   const navigate = useNavigate()
+  const location = useLocation()
   const client = useQueryClient()
   const list = useNoteTree()
   const { create, move, remove, restore } = useNoteActions()
@@ -269,7 +270,7 @@ export default function NotesPage() {
               <Button onClick={() => navigate('/catatan')}>Kembali ke Catatan</Button>
             </div>
           ) : (
-            <NoteDetail key={activeId} id={activeId} tree={tree} autoFocus={focusTitle === activeId} onDelete={() => requestDelete(activeId)} />
+            <NoteDetail key={activeId} id={activeId} tree={tree} autoFocus={focusTitle === activeId || location.state?.focusNoteTitle === true} onDelete={() => requestDelete(activeId)} onMessage={announce} />
           )}
         </div>
       </div>

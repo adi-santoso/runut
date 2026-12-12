@@ -1650,6 +1650,7 @@ components:
         date: { type: string, format: date }
         title: { type: string }
         children: { type: integer, nullable: true, description: Hanya untuk note — jumlah turunan yang ikut terhapus }
+        icon: { type: string, nullable: true, description: Emoji catatan }
         deleted_at: { type: string, format: date-time }
         purge_at: { type: string, format: date-time }
 

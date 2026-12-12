@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, unwrap, type Activity, type ActivityInput, type Decision, type SearchResult } from '@/api/client'
+import { useNavigate } from 'react-router'
+import { api, unwrap, type Activity, type ActivityInput, type Decision } from '@/api/client'
 import { ActivityForm } from './ActivityForm'
 import { DecisionForm } from './DecisionForm'
 import { PrDetail } from './PrDetail'
 import { QuickCapture, type PaletteMode } from './QuickCapture'
+import type { SearchSelection } from './SearchPanel'
 
 type State =
   | { kind: 'none' }
@@ -22,10 +24,11 @@ const CaptureContext = createContext<Ctx | null>(null)
 
 /** Satu tempat untuk semua dialog pencatatan, bisa dibuka dari halaman mana pun (⌘K untuk catat cepat). */
 export function CaptureProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate()
   const [state, setState] = useState<State>({ kind: 'none' })
   const [prId, setPrId] = useState<number | null>(null)
   const close = useCallback(() => setState({ kind: 'none' }), [])
-  const openResult = async (r: SearchResult) => {
+  const openResult = async (r: SearchSelection) => {
     if (r.kind === 'pull_request') {
       close()
       setPrId(r.id)
@@ -33,7 +36,8 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       const a = await unwrap(api.GET('/activities/{id}', { params: { path: { id: r.id } } }))
       setState({ kind: 'activity', editing: a })
     } else if (r.kind === 'note') {
-      close() // halaman Catatan belum ada di UI (tahap 1B)
+      close()
+      navigate('/catatan/' + r.id, { state: r.focusTitle ? { focusNoteTitle: true } : undefined })
     } else {
       const d = await unwrap(api.GET('/decisions/{id}', { params: { path: { id: r.id } } }))
       setState({ kind: 'decision', editing: d })

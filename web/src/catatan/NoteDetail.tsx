@@ -1,16 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ChevronRight, MoreHorizontal, SmilePlus, Trash2 } from 'lucide-react'
+import { ChevronRight, SmilePlus } from 'lucide-react'
 import { EmojiPicker } from 'frimousse'
 import { Button, ErrorText } from '@/components/ui'
 import { noteTitle, useNote, type Note, type NoteSummary } from './hooks'
 import { useNoteSave } from './noteSave'
+import { NoteMenu } from './NoteMenu'
 import './noteDetail.css'
 
 const NoteEditor = lazy(() => import('./NoteEditor'))
 
 const recentEmojiKey = 'catatanku:notes:emoji'
-const menuButton = 'rounded-lg p-2 text-faint hover:bg-sunken hover:text-ink focus-visible:ring-2 focus-visible:ring-accent'
 const fallbackEmoji = ['📝', '📌', '💡', '📚', '📋', '💻', '🎯', '✅']
 
 function readRecentEmoji(): string[] {
@@ -144,8 +144,8 @@ function Breadcrumbs({ note, title, tree }: { note: Note; title: string; tree: N
   )
 }
 
-function LoadedNote({ note, tree, autoFocus, onDelete }: {
-  note: Note; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void
+function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
+  note: Note; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void; onMessage: (message: string) => void
 }) {
   const save = useNoteSave(note)
   const [resolutionError, setResolutionError] = useState<unknown>(null)
@@ -153,9 +153,22 @@ function LoadedNote({ note, tree, autoFocus, onDelete }: {
   const titleRef = useRef<HTMLTextAreaElement>(null)
   const editorRef = useRef<{ focus: () => void } | null>(null)
   const returnToTitle = useCallback(() => titleRef.current?.focus(), [])
-  const menu = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
-    if (autoFocus) titleRef.current?.focus()
+    if (!autoFocus) return
+    const dialog = document.querySelector('dialog[open]')
+    if (!dialog) {
+      titleRef.current?.focus()
+      return
+    }
+    // Dialog pencarian masih terbuka selama animasi penutupan.
+    const observer = new MutationObserver(() => {
+      if (!dialog.hasAttribute('open')) {
+        observer.disconnect()
+        titleRef.current?.focus()
+      }
+    })
+    observer.observe(dialog, { attributes: true, attributeFilter: ['open'] })
+    return () => observer.disconnect()
   }, [autoFocus])
   useEffect(() => {
     const textarea = titleRef.current
@@ -163,13 +176,6 @@ function LoadedNote({ note, tree, autoFocus, onDelete }: {
     textarea.style.height = '0'
     textarea.style.height = textarea.scrollHeight + 'px'
   }, [save.title])
-  useEffect(() => {
-    function closeMenu(event: PointerEvent) {
-      if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false
-    }
-    document.addEventListener('pointerdown', closeMenu)
-    return () => document.removeEventListener('pointerdown', closeMenu)
-  }, [])
 
   async function resolve(overwrite: boolean) {
     setResolving(true)
@@ -192,21 +198,7 @@ function LoadedNote({ note, tree, autoFocus, onDelete }: {
           {save.phase === 'saved' && <span className="note-saved text-ok">Tersimpan</span>}
           {save.phase === 'failed' && <button type="button" className="text-bad underline" onClick={() => void save.flush()}>Gagal menyimpan · Coba lagi</button>}
         </div>
-        <details ref={menu} className="relative shrink-0" onKeyDown={(event) => {
-          if (event.key === 'Escape' && menu.current) {
-            menu.current.open = false
-            menu.current.querySelector('summary')?.focus()
-          }
-        }}>
-          <summary className={menuButton + ' list-none cursor-pointer'} aria-label="Menu halaman" title="Menu halaman">
-            <MoreHorizontal className="h-4 w-4" />
-          </summary>
-          <div className="note-popover card absolute top-full right-0 z-20 mt-2 min-w-36 bg-surface p-1">
-            <Button variant="ghost" className="w-full justify-start text-bad" onClick={() => { if (menu.current) menu.current.open = false; onDelete() }}>
-              <Trash2 className="h-4 w-4" />Hapus
-            </Button>
-          </div>
-        </details>
+        <NoteMenu id={note.id} title={save.title} tree={tree} markdown={save.markdown} onDelete={onDelete} onMessage={onMessage} />
       </header>
       <article className="mx-auto max-w-[46rem] animate-enter px-5 py-10 sm:px-9 sm:py-14">
         {save.phase === 'conflict' && (
@@ -259,11 +251,11 @@ function LoadedNote({ note, tree, autoFocus, onDelete }: {
   )
 }
 
-export default function NoteDetail({ id, tree, autoFocus, onDelete }: {
-  id: number; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void
+export default function NoteDetail({ id, tree, autoFocus, onDelete, onMessage }: {
+  id: number; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void; onMessage: (message: string) => void
 }) {
   const query = useNote(id)
-  if (query.data) return <LoadedNote key={id} note={query.data} tree={tree} autoFocus={autoFocus} onDelete={onDelete} />
+  if (query.data) return <LoadedNote key={id} note={query.data} tree={tree} autoFocus={autoFocus} onDelete={onDelete} onMessage={onMessage} />
   if (query.isError) return <div className="mx-auto max-w-[46rem] p-8">
     <ErrorText error={query.error} />
     <Link className="mt-4 inline-block text-sm text-accent underline" to="/catatan">Kembali ke Catatan</Link>

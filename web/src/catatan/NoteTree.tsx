@@ -302,7 +302,7 @@ export function NoteTree({ tree, activeId, onOpen, onCreate, onRename, onMove, o
         )}
       </div>
       <p className="border-t border-line px-3 py-2 text-[11px] text-faint">
-        <kbd>⌘&#92;</kbd> panel · <kbd>F2</kbd> ganti nama
+        <kbd>⌘&#92;</kbd> panel · <kbd>⌘⇧.</kbd> salin tautan · <kbd>F2</kbd> ganti nama
       </p>
       {menu && menuNote && anchor && createPortal(
         <div

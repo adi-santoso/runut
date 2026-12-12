@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CornerDownLeft, PenLine } from 'lucide-react'
-import { api, unwrap, type ActivityInput, type SearchResult } from '@/api/client'
+import { api, unwrap, type ActivityInput } from '@/api/client'
 import { useQuick } from '@/api/hooks'
 import { formatDay, formatMinutes } from '@/lib'
 import { Button, Dialog, ErrorText, statusLabel } from './ui'
-import { SearchPanel } from './SearchPanel'
+import { SearchPanel, type SearchSelection } from './SearchPanel'
 import { Segmented } from './Segmented'
 
 export type PaletteMode = 'catat' | 'cari'
@@ -26,7 +26,7 @@ export function QuickCapture({
   open: boolean
   mode: PaletteMode
   onMode: (m: PaletteMode) => void
-  onOpenResult: (r: SearchResult) => void
+  onOpenResult: (r: SearchSelection) => void
   onClose: () => void
   onFullForm: (initial: Partial<ActivityInput>) => void
 }) {

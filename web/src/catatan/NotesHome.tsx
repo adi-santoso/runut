@@ -2,21 +2,7 @@ import { Link } from 'react-router'
 import { FileText, NotebookPen, Plus } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { ago } from '@/lib'
-import { noteTitle, type NoteSummary } from './hooks'
-
-function parentTitles(note: NoteSummary, byId: Map<number, NoteSummary>) {
-  const titles: string[] = []
-  const visited = new Set([note.id])
-  let id = note.parent_id
-  while (id !== null && !visited.has(id)) {
-    const parent = byId.get(id)
-    if (!parent) break
-    titles.unshift(noteTitle(parent))
-    visited.add(id)
-    id = parent.parent_id
-  }
-  return titles.join(' › ')
-}
+import { notePath, noteTitle, type NoteSummary } from './hooks'
 
 export default function NotesHome({ tree, loading, onCreate }: {
   tree: NoteSummary[]; loading: boolean; onCreate: () => void
@@ -38,7 +24,7 @@ export default function NotesHome({ tree, loading, onCreate }: {
           <h2 className="text-sm font-semibold text-muted">Baru diubah</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {latest.map((note) => {
-              const path = parentTitles(note, byId)
+              const path = notePath(note, byId)
               return (
                 <Link
                   to={'/catatan/' + note.id}
