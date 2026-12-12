@@ -19,7 +19,7 @@ export function notesForProject(notes: NoteSummary[], projectId: number | null) 
   return notes.filter(({ id }) => visible.has(id))
 }
 
-export function NoteProject({ value, onChange }: { value: number | null; onChange: (project: number | null) => void }) {
+export function NoteProject({ value, onChange, disabled = false }: { value: number | null; onChange: (project: number | null) => void; disabled?: boolean }) {
   const meta = useMeta()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
@@ -32,7 +32,7 @@ export function NoteProject({ value, onChange }: { value: number | null; onChang
   }
   return (
     <>
-      <Button variant="ghost" className="gap-2 rounded-full border border-line px-2.5 py-1 text-xs"
+      <Button variant="ghost" disabled={disabled} className="gap-2 rounded-full border border-line px-2.5 py-1 text-xs"
         aria-label={'Project catatan · ' + name} aria-haspopup="dialog" onClick={() => { setFilter(''); setOpen(true) }}>
         <BriefcaseBusiness className="size-3.5" />
         {name}

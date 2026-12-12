@@ -39,10 +39,11 @@ type Props = {
   onHasContent: (hasContent: boolean) => void
   onReturnToTitle: () => void
   editorRef: RefObject<{ focus: () => void } | null>
+  readOnly?: boolean
 }
 type NoteBlock = PartialBlock<typeof noteMentionSchema.blockSchema, typeof noteMentionSchema.inlineContentSchema, typeof noteMentionSchema.styleSchema>
 
-function NoteEditor({ note, projectId = note.project_id, noteTitle = note.title, onChange, onHasContent, onReturnToTitle, editorRef }: Props) {
+function NoteEditor({ note, projectId = note.project_id, noteTitle = note.title, onChange, onHasContent, onReturnToTitle, editorRef, readOnly = false }: Props) {
   const theme = useEditorTheme()
   const navigate = useNavigate()
   const { mutateAsync: createNote } = useCreateNote()
@@ -202,7 +203,7 @@ function NoteEditor({ note, projectId = note.project_id, noteTitle = note.title,
       {appendixNotice && <p className="animate-fade absolute -top-4 text-xs text-muted" role="status">
         {note.source === 'claude' ? 'Isi ditambahkan oleh Claude' : 'Isi tambahan digabung'}
       </p>}
-      <NoteImageLightbox><BlockNoteView editor={editor} theme={theme} className="note-editor-theme" data-note-editor
+      <NoteImageLightbox><BlockNoteView editor={editor} editable={!readOnly} theme={theme} className="note-editor-theme" data-note-editor
       slashMenu={false} sideMenu={false} formattingToolbar={false} onChange={changed} onKeyDownCapture={onBackspace}>
       <NoteTodo editor={editor} callbacks={{ noteId: note.id, noteTitle, projectId, onError: () => undefined }} />
       <SuggestionMenuController triggerCharacter="@" getItems={getMentionItems} />

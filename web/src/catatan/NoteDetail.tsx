@@ -4,10 +4,10 @@ import { Link, useNavigate } from 'react-router'
 import { ChevronRight, SmilePlus, Star } from 'lucide-react'
 import { EmojiPicker } from 'frimousse'
 import { RelatedNotes } from '@/components/RelatedNotes'
-import { Button, ErrorText } from '@/components/ui'
+import { Button, Dialog, ErrorText } from '@/components/ui'
 import { api, unwrap } from '@/api/client'
-import { noteTitle, useNote, useNoteActions, type Note, type NoteSummary } from './hooks'
-import { useNoteSave } from './noteSave'
+import { noteTitle, restoreNoteVersion, useNote, useNoteActions, type Note, type NoteSummary, type NoteVersionSummary } from './hooks'
+import { replaceOpenNote, useNoteSave } from './noteSave'
 import { NoteMenu } from './NoteMenu'
 import { NoteCover } from './NoteCover'
 import { NoteProject } from './NoteProject'
@@ -15,6 +15,7 @@ import { useNoteTemplates } from './NoteTemplateGallery'
 import './noteDetail.css'
 
 const NoteEditor = lazy(() => import('./NoteEditor'))
+const NoteHistory = lazy(() => import('./NoteHistory').then((module) => ({ default: module.NoteHistory })))
 
 const recentEmojiKey = 'catatanku:notes:emoji'
 const fallbackEmoji = ['📝', '📌', '💡', '📚', '📋', '💻', '🎯', '✅']
@@ -28,7 +29,7 @@ function readRecentEmoji(): string[] {
   }
 }
 
-function NoteIcon({ value, onChange }: { value: string | null; onChange: (value: string) => void }) {
+function NoteIcon({ value, onChange, disabled = false }: { value: string | null; onChange: (value: string) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false)
   const [recent, setRecent] = useState(readRecentEmoji)
   const wrapper = useRef<HTMLDivElement>(null)
@@ -72,6 +73,7 @@ function NoteIcon({ value, onChange }: { value: string | null; onChange: (value:
           'inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent'}
         aria-expanded={open}
         aria-label={value ? 'Ganti ikon' : 'Tambah ikon'}
+        disabled={disabled}
         onClick={() => setOpen(!open)}
       >
         {value || <><SmilePlus className="h-4 w-4" />Tambah ikon</>}
@@ -97,7 +99,7 @@ function NoteIcon({ value, onChange }: { value: string | null; onChange: (value:
               <EmojiPicker.List className="note-emoji-list text-sm" />
             </EmojiPicker.Viewport>
           </EmojiPicker.Root>
-          {value && <Button variant="ghost" onClick={() => choose('')} className="mt-1 w-full">Hapus ikon</Button>}
+          {value && <Button variant="ghost" disabled={disabled} onClick={() => choose('')} className="mt-1 w-full">Hapus ikon</Button>}
         </div>
       )}
     </div>
@@ -151,7 +153,7 @@ function Breadcrumbs({ note, title, tree }: { note: Note; title: string; tree: N
 }
 
 function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
-  note: Note; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void; onMessage: (message: string) => void
+  note: Note; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void; onMessage: (message: string, undo?: () => void) => void
 }) {
   const save = useNoteSave(note)
   const client = useQueryClient()
@@ -161,6 +163,9 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
   const [resolutionError, setResolutionError] = useState<unknown>(null)
   const [resolving, setResolving] = useState(false)
   const [hasContent, setHasContent] = useState(() => Boolean(note.content_md.trim() || note.md_appendix.trim()))
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [restoreTarget, setRestoreTarget] = useState<NoteVersionSummary | null>(null)
+  const [restoring, setRestoring] = useState(false)
   const titleRef = useRef<HTMLTextAreaElement>(null)
   const editorRef = useRef<{ focus: () => void } | null>(null)
   const returnToTitle = useCallback(() => titleRef.current?.focus(), [])
@@ -221,8 +226,36 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
     }
   }
 
+  async function restoreVersion(targetId: number) {
+    setRestoring(true)
+    try {
+      const expectedVersion = await save.prepareRestore()
+      const restored = await restoreNoteVersion(note.id, targetId, expectedVersion)
+      replaceOpenNote(client, restored.note)
+      setHasContent(Boolean(restored.note.content_md.trim()))
+      setRestoreTarget(null)
+      onMessage('Dipulihkan', restored.undoVersionId ? () => {
+        void undoVersionNow(restored.undoVersionId, restored.note.version).then(() => onMessage('Pemulihan dibatalkan')).catch((error: unknown) => onMessage(error instanceof Error ? error.message : 'Gagal membatalkan pemulihan'))
+      } : undefined)
+      await Promise.all([client.invalidateQueries({ queryKey: ['notes', note.id, 'versions'] }), client.invalidateQueries({ queryKey: ['notes', 'tree'] })])
+    } catch (error) {
+      setResolutionError(error)
+      onMessage(error instanceof Error ? error.message : 'Gagal memulihkan versi')
+    } finally { setRestoring(false) }
+  }
+
+  async function undoVersionNow(versionId: number, expectedVersion: number) {
+    const currentVersion = await save.prepareRestore()
+    if (currentVersion !== expectedVersion) throw new Error('Catatan berubah setelah pemulihan. Batalkan versi ini tidak dilakukan agar perubahan baru tetap aman.')
+    const restored = await restoreNoteVersion(note.id, versionId, expectedVersion)
+    replaceOpenNote(client, restored.note)
+    setHasContent(Boolean(restored.note.content_md.trim()))
+    await Promise.all([client.invalidateQueries({ queryKey: ['notes', note.id, 'versions'] }), client.invalidateQueries({ queryKey: ['notes', 'tree'] })])
+  }
+
   return (
-    <>
+    <div className={'note-detail-layout' + (historyOpen ? ' is-history-open' : '')}>
+    <div className="note-detail-main">
       <header className="note-sticky sticky top-0 z-10 flex min-h-12 items-center gap-3 border-b border-line px-3 sm:px-5">
         <Breadcrumbs note={note} title={save.title} tree={tree} />
         <div aria-live="polite" className="shrink-0 text-right text-xs text-muted">
@@ -242,7 +275,7 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
           className={`grid size-8 shrink-0 place-items-center rounded-lg transition-transform duration-(--dur-fast) hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent active:scale-90 ${note.pinned_at ? 'text-warn' : 'text-faint hover:text-ink'}`}>
           <Star className={`size-4 ${note.pinned_at ? 'fill-current' : ''}`} />
         </button>}
-        <NoteMenu id={note.id} title={save.title} tree={tree} markdown={save.markdown} onDelete={onDelete} onMessage={onMessage} isTemplate={note.is_template} isBuiltin={note.is_builtin} />
+        <NoteMenu id={note.id} title={save.title} tree={tree} markdown={save.markdown} onDelete={onDelete} onMessage={onMessage} isTemplate={note.is_template} isBuiltin={note.is_builtin} onHistory={() => setHistoryOpen(true)} />
       </header>
       <article className="mx-auto max-w-[46rem] animate-enter px-5 py-10 sm:px-9 sm:py-14">
         {save.phase === 'conflict' && (
@@ -252,12 +285,13 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
               <Button disabled={resolving} onClick={() => void resolve(false)}>Muat versi terbaru</Button>
               <Button disabled={resolving} onClick={() => void resolve(true)}>Timpa dengan versiku</Button>
             </div>
+            <button type="button" className="text-xs text-accent underline" onClick={() => setHistoryOpen(true)}>Lihat riwayat</button>
             <ErrorText error={resolutionError} />
           </div>
         )}
-        <NoteCover cover={save.cover} onChange={(cover) => save.change({ cover })} onMessage={onMessage} />
+        <div inert={restoring}><NoteCover cover={save.cover} onChange={(cover) => save.change({ cover })} onMessage={onMessage} /></div>
         <div className={save.cover && save.icon ? 'relative -mt-12 ml-4 w-fit' : ''}>
-          <NoteIcon value={save.icon} onChange={(icon) => save.change({ icon })} />
+          <NoteIcon value={save.icon} disabled={restoring} onChange={(icon) => save.change({ icon })} />
         </div>
         <textarea
           aria-label="Judul catatan"
@@ -265,6 +299,7 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
           rows={1}
           placeholder="Tanpa judul"
           value={save.title}
+          disabled={restoring}
           onChange={(event) => save.change({ title: event.target.value })}
           onKeyDown={(event) => {
             const isEnd = event.currentTarget.selectionEnd === event.currentTarget.value.length
@@ -278,7 +313,7 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
           className="mt-3 block min-h-14 w-full resize-none overflow-hidden rounded outline-none text-[40px] font-semibold leading-tight tracking-tight placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent/20"
         />
         <div className="mt-3">
-          <NoteProject value={save.project_id} onChange={(project_id) => save.change({ project_id })} />
+          <NoteProject value={save.project_id} disabled={restoring} onChange={(project_id) => save.change({ project_id })} />
         </div>
         {empty && templates.data?.length ? <div className="mt-5 animate-fade" aria-label="Saran template">
           <p className="mb-2 text-xs font-medium text-muted">Mulai dengan template</p>
@@ -305,17 +340,29 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
               onHasContent={setHasContent}
               onReturnToTitle={returnToTitle}
               editorRef={editorRef}
+              readOnly={restoring}
             />
           </Suspense>
         </div>
         <RelatedNotes kind="note" id={note.id} initial={note.backlinks} />
       </article>
-    </>
+    </div>
+    {historyOpen && <Suspense fallback={<aside className="note-history-panel" aria-label="Memuat riwayat versi"><div className="h-12 border-b border-line" /><div className="m-4 h-4 w-2/3 animate-pulse rounded bg-sunken" /></aside>}>
+      <NoteHistory id={note.id} current={{ ...(save.reloaded ?? note), content_md: save.markdown(), title: save.title, icon: save.icon }} onClose={() => setHistoryOpen(false)}
+        onRestore={setRestoreTarget} restoring={restoring} />
+    </Suspense>}
+    <Dialog open={restoreTarget !== null} onClose={() => { if (!restoring) setRestoreTarget(null) }} title="Pulihkan versi ini?">
+      <p className="text-sm text-muted">Isi catatan saat ini akan diganti. Versi saat ini tetap tersimpan dan bisa dipulihkan kembali.</p>
+      <ErrorText error={resolutionError} />
+      <div className="mt-4 flex justify-end gap-2"><Button disabled={restoring} onClick={() => setRestoreTarget(null)}>Batal</Button>
+        <Button variant="primary" disabled={restoring || !restoreTarget} onClick={() => restoreTarget && void restoreVersion(restoreTarget.id)}>Pulihkan</Button></div>
+    </Dialog>
+    </div>
   )
 }
 
 export default function NoteDetail({ id, tree, autoFocus, onDelete, onMessage }: {
-  id: number; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void; onMessage: (message: string) => void
+  id: number; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void; onMessage: (message: string, undo?: () => void) => void
 }) {
   const query = useNote(id)
   if (query.data) return <LoadedNote key={id} note={query.data} tree={tree} autoFocus={autoFocus} onDelete={onDelete} onMessage={onMessage} />

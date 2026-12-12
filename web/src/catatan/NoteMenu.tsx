@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { Clipboard, Download, FolderInput, Link2, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react'
+import { Clipboard, Download, FolderInput, History, Link2, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { api, unwrap } from '@/api/client'
 import { Button, Dialog, ErrorText, inputCls } from '@/components/ui'
 import { noteTitle, subtreeIds, useNoteActions, type NoteSummary } from './hooks'
@@ -15,6 +15,7 @@ type Props = {
   onMessage: (message: string) => void
   isTemplate?: boolean
   isBuiltin?: boolean
+  onHistory: () => void
 }
 
 function downloadMarkdown(title: string, markdown: string) {
@@ -27,7 +28,7 @@ function downloadMarkdown(title: string, markdown: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function NoteMenu({ id, title, tree, markdown, onDelete, onMessage, isTemplate = false, isBuiltin = false }: Props) {
+export function NoteMenu({ id, title, tree, markdown, onDelete, onMessage, isTemplate = false, isBuiltin = false, onHistory }: Props) {
   const [moving, setMoving] = useState(false)
   const [filter, setFilter] = useState('')
   const { move } = useNoteActions()
@@ -125,6 +126,9 @@ export function NoteMenu({ id, title, tree, markdown, onDelete, onMessage, isTem
           <MoreHorizontal className="h-4 w-4" />
         </summary>
         <div className="note-popover card absolute top-full right-0 z-20 mt-2 min-w-56 bg-surface p-1">
+          <Button variant="ghost" className={actions} onClick={() => { close(); onHistory() }}>
+            <History className="h-4 w-4" />Riwayat versi
+          </Button>
           <Button variant="ghost" className={actions} title="Salin tautan (⌘⇧.)"
             onClick={() => void copy(new URL('/catatan/' + id, window.location.origin).href)}>
             <Link2 className="h-4 w-4" />Salin tautan <kbd className="ml-auto text-xs text-faint">⌘⇧.</kbd>

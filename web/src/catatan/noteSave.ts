@@ -80,6 +80,17 @@ class NoteSave {
 
   markdown = () => this.fields().content_md ?? this.latest.content_md
 
+  prepareRestore = async () => {
+    await this.flush()
+    if (this.snapshot.phase === 'conflict' || this.snapshot.phase === 'failed' || this.snapshot.phase === 'saving' ||
+      this.request || this.makeContent || Object.keys(this.pending).length) {
+      throw new Error(this.snapshot.phase === 'conflict'
+        ? 'Selesaikan konflik terlebih dahulu sebelum memulihkan versi.'
+        : 'Tunggu sampai perubahan tersimpan sebelum memulihkan versi.')
+    }
+    return this.latest.version
+  }
+
   private storeDraft() {
     try {
       const fields = this.fields()
@@ -215,6 +226,7 @@ class NoteSave {
     this.latest = latest
     if (overwrite) {
       this.publish({ phase: 'saving' })
+      this.pending = { ...this.pending, overwrite: true }
       await this.flush()
     } else {
       this.pending = {}
@@ -223,6 +235,18 @@ class NoteSave {
       cacheNote(this.client, latest)
       this.publish({ phase: 'idle', title: latest.title, icon: latest.icon, project_id: latest.project_id, cover: latest.cover ?? null, reloaded: latest })
     }
+  }
+
+  adopt = (note: Note) => {
+    window.clearTimeout(this.timer)
+    this.latest = note
+    this.pending = {}
+    this.makeContent = undefined
+    this.sending = {}
+    this.keepRemoteAppendix = false
+    this.storeDraft()
+    cacheNote(this.client, note)
+    this.publish({ phase: 'idle', title: note.title, icon: note.icon, project_id: note.project_id, cover: note.cover ?? null, reloaded: note })
   }
 }
 
@@ -269,5 +293,10 @@ export function useNoteSave(note: Note) {
       detach()
     }
   }, [client, save])
-  return { ...snapshot, initialEditorNote, markdown: save.markdown, change: save.change, flush: save.flush, resolve: save.resolve }
+  return { ...snapshot, initialEditorNote, markdown: save.markdown, change: save.change, flush: save.flush, resolve: save.resolve, prepareRestore: save.prepareRestore }
+}
+
+export function replaceOpenNote(client: QueryClient, note: Note) {
+  openNotes.get(client)?.get(note.id)?.adopt(note)
+  cacheNote(client, note)
 }

@@ -5,6 +5,8 @@ export type Note = Schemas['Note']
 export type NoteSummary = Schemas['NoteSummary']
 export type NotePatch = Schemas['NotePatch']
 export type NoteMove = Schemas['NoteMove']
+export type NoteVersionSummary = Schemas['NoteVersionSummary']
+export type NoteVersion = Schemas['NoteVersion']
 
 export const noteTreeKey = ['notes', 'tree'] as const
 export const noteKey = (id: number) => ['notes', id] as const
@@ -33,6 +35,33 @@ export async function getNoteTree(signal?: AbortSignal) {
 
 export function getNote(id: number, signal?: AbortSignal) {
   return unwrap(api.GET('/notes/{id}', { params: { path: { id } }, signal }))
+}
+
+export function useNoteVersions(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['notes', id, 'versions'], enabled,
+    queryFn: async ({ signal }) => unwrap(api.GET('/notes/{id}/versions', { params: { path: { id } }, signal })),
+  })
+}
+
+export function useNoteVersion(id: number, versionId: number | null) {
+  return useQuery({
+    queryKey: ['notes', id, 'versions', versionId], enabled: versionId !== null,
+    queryFn: async ({ signal }) => unwrap(api.GET('/notes/{id}/versions/{versionId}', {
+      params: { path: { id, versionId: versionId! } }, signal,
+    })),
+  })
+}
+
+export async function restoreNoteVersion(id: number, versionId: number, version: number) {
+  const { data, error, response } = await api.POST('/notes/{id}/versions/{versionId}/restore', {
+    params: { path: { id, versionId } }, body: { version },
+  })
+  if (!data) {
+    const problem = error as { title?: string; detail?: string } | undefined
+    throw new NoteRequestError(response.status, [problem?.title, problem?.detail].filter(Boolean).join(': ') || 'Gagal memulihkan versi')
+  }
+  return { note: data, undoVersionId: Number(response.headers.get('X-Undo-Version-Id')) }
 }
 
 export function useNoteTree() {
