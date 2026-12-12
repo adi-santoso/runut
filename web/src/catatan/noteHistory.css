@@ -41,8 +41,19 @@
 .note-diff-remove > span { color: rgb(var(--bad)); }
 
 @media (min-width: 64rem) {
-  .note-detail-layout.is-history-open { grid-template-columns: minmax(0, 1fr) minmax(360px, 48%); }
-  .note-history-panel { position: relative; inset: auto; width: 100%; height: 100%; transform: translateX(0); animation: none; }
+  .note-detail-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0%);
+    transition: grid-template-columns var(--dur) var(--ease);
+  }
+  .note-detail-layout.is-history-open { grid-template-columns: minmax(0, 1fr) minmax(0, 48%); }
+  .note-history-panel {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+  }
   .note-detail-layout.is-history-open .note-detail-main { min-width: 0; overflow: auto; }
 }
 

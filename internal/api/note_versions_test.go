@@ -60,3 +60,42 @@ func TestNoteVersionLifecycle(t *testing.T) {
 		t.Fatalf("hasil pembatalan: %+v", val)
 	}
 }
+
+func TestNoteVersionRestoresCover(t *testing.T) {
+	s := noteTestServer(t)
+	ctx := context.Background()
+	start := s.testCreate(t, "[UJI-TES] versi sampul", nil)
+	cover := &NoteCover{Type: NoteCoverTypeGradient, Value: ptr(Aurora)}
+	update, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: start.Id, Body: &NotePatch{
+		Version: &start.Version, Cover: NullableNoteCover{Set: true, Value: cover}, Source: ptr(NotePatchSourceWeb),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withCover := Note(update.(UpdateNote200JSONResponse))
+	changed, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: start.Id, Body: &NotePatch{
+		Version: &withCover.Version, Cover: NullableNoteCover{Set: true}, Source: ptr(NotePatchSourceClaude),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	noCover := Note(changed.(UpdateNote200JSONResponse))
+	versions, err := s.ListNoteVersions(ctx, ListNoteVersionsRequestObject{Id: start.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := versions.(ListNoteVersions200JSONResponse)
+	if len(list) == 0 {
+		t.Fatal("versi sampul tidak ditemukan")
+	}
+	restored, err := s.RestoreNoteVersion(ctx, RestoreNoteVersionRequestObject{
+		Id: start.Id, VersionId: list[0].Id, Body: &NoteVersionRestore{Version: noCover.Version},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := restored.(RestoreNoteVersion200JSONResponse).Body.Cover
+	if result == nil || result.Value == nil || *result.Value != Aurora {
+		t.Fatalf("sampul tidak kembali: %+v", result)
+	}
+}

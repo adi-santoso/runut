@@ -65,6 +65,20 @@ func TestUploadMultipartDanBersihBersih(t *testing.T) {
 	}
 	linked := register(text)
 	unlinked := register(text + " tanpa rujukan")
+	versionOnly := register(text + " dari versi lama")
+	versionMD := "[Rujukan versi](" + versionOnly.Url + ")"
+	noteWithVersion, err := s.CreateNote(ctx, CreateNoteRequestObject{Body: &NoteCreate{
+		Title: ptr("[UJI-TES] rujukan versi"), ContentMd: &versionMD,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	versionNote := Note(noteWithVersion.(CreateNote201JSONResponse))
+	if _, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: versionNote.Id, Body: &NotePatch{
+		Version: &versionNote.Version, ContentMd: ptr("Isi baru tanpa lampiran"), Source: ptr(NotePatchSourceApi),
+	}}); err != nil {
+		t.Fatal(err)
+	}
 	n := s.testCreate(t, "[UJI-TES] lampiran sampah", nil)
 	md := "[Rujukan](" + linked.Url + ")"
 	if _, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: &n.Version, ContentMd: &md}}); err != nil {
@@ -79,6 +93,11 @@ func TestUploadMultipartDanBersihBersih(t *testing.T) {
 	}
 	if f, err := files.Open(linked.Id); err != nil {
 		t.Fatalf("lampiran catatan di sampah hilang: %v", err)
+	} else {
+		f.Close()
+	}
+	if f, err := files.Open(versionOnly.Id); err != nil {
+		t.Fatalf("lampiran versi lama hilang: %v", err)
 	} else {
 		f.Close()
 	}

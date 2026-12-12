@@ -194,6 +194,10 @@ export function useNoteActions() {
       try {
         await unwrap(api.DELETE('/notes/{id}', { params: { path: { id } } }))
         for (const child of branch) client.removeQueries({ queryKey: noteKey(child) })
+        client.setQueryData<NoteSummary[]>(['notes', 'recently-opened'], (items) =>
+          items?.filter(({ id }) => !branch.has(id)),
+        )
+        void client.invalidateQueries({ queryKey: ['notes', 'templates'] })
         await Promise.all([client.invalidateQueries({ queryKey: trashKey }), client.invalidateQueries({ queryKey: ['note-backlinks'] })])
       } catch (error) {
         if (before) client.setQueryData(noteTreeKey, before)

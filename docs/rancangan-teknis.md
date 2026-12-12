@@ -225,6 +225,14 @@ Halaman bersarang (pohon `parent_id`) dengan isi editor blok. Semua lewat API `t
 
 **Pencarian.** `GET /search` menyertakan `kind: note`: semua kata harus cocok di `title || content_text`; `date` = `updated_at::date`; `subtitle` = jalur leluhur ("Proyek › Wawawa") atau "Catatan" untuk akar. Catatan tanpa judul tampil sebagai "Tanpa judul".
 
+**Rujukan.** Markdown memakai `catatanku://jenis/id`. `note_refs` diperbarui dalam transaksi penulisan, sehingga tautan balik mengikuti isi terbaru. Saran mention membatasi hingga lima hasil per jenis.
+
+**Lampiran.** `POST /uploads` menerima file hingga 25 MB dan menyimpan metadata serta objek lokal dengan ID SHA-256. `notes.cover` menyimpan preset atau ID gambar beserta posisi vertikal. Backup menyalin objek ke folder `uploads`. Pembersih menjaga objek yang masih muncul di catatan aktif, Sampah, appendix, atau riwayat versi.
+
+**Template dan favorit.** `GET /notes/templates` menampilkan template terpisah dari pohon utama. `POST /notes` dengan `template_id` mengganti variabel di judul dan isi. Perubahan urutan favorit dan pencatatan waktu buka mempertahankan versi isi.
+
+**Riwayat versi.** `note_versions` menyimpan keadaan sebelum edit berkala, tulisan API, timpa konflik, dan pemulihan. Pemulihan memakai versi catatan aktif untuk deteksi konflik dan mengembalikan header `X-Undo-Version-Id`. Penjadwal menyimpan versi selama tujuh hari, mengurangi versi lama per hari, dan selalu mempertahankan 20 versi terbaru yang ada.
+
 ## 7. Migrasi dari Excel (H3)
 `catatanku import-xlsx arsip/work_logs_adi.xlsx`:
 1. Backup DB dulu.

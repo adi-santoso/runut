@@ -87,7 +87,7 @@ function TemplateCard({ template, active, onChoose, onFocus }: { template: Templ
   return <button id={`template-option-${template.id}`} type="button" role="option" aria-selected={active} onFocus={onFocus} onClick={onChoose}
     className={`group flex min-h-28 min-w-0 flex-col rounded-xl border p-3 text-left transition-[border-color,background-color,transform] duration-(--dur-fast) hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${active ? 'border-accent/60 bg-accent/5' : 'border-line bg-surface hover:bg-sunken/50'}`}>
     <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent">{template.icon || <FileText className="size-4" />}</span>
-      <span className="truncate">{template.title}</span>{template.is_template && <Sparkles className="ml-auto size-3.5 shrink-0 text-accent" aria-hidden />}</span>
+      <span title={template.title} className="truncate">{template.title}</span>{template.is_template && <Sparkles className="ml-auto size-3.5 shrink-0 text-accent" aria-hidden />}</span>
     <span className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted">{template.snippet || 'Template kosong'}</span>
   </button>
 }

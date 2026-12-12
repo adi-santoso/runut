@@ -28,7 +28,7 @@ Log layanan: `~/Library/Logs/catatanku.log`.
 ## Fitur singkat
 
 - Catat cepat ⌘K, cari ⌘/; dashboard dengan antrean PR (perlu kureview · ada update · menunggu author), timeline, review PR (sync GitHub tiap 2 jam), keputusan teknis, todo.
-- **Catatan** dengan halaman bersarang, editor blok, simpan otomatis, pencarian global, Sampah, dan ekspor Markdown.
+- **Catatan** dengan halaman bersarang, editor blok, simpan otomatis, mention, checklist terhubung ke todo, ekspor Markdown, lampiran, template, favorit, dan riwayat versi.
 - **Laporan** sprint/bulan, versi pribadi & manajemen: Markdown, cetak/PDF, Excel, presentasi HTML satu file
   (`GET /api/v1/reports/{md|html|slides|xlsx}?period=sprint:13&audience=management`).
 - **Pengingat sore** (default 16:30, hari kerja) bila hari itu belum ada catatan selain review PR. Notifikasi yang bisa

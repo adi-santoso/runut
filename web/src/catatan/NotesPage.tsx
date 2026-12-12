@@ -208,8 +208,8 @@ export default function NotesPage() {
   }
 
   function requestDelete(id: number) {
-    const note = tree.find((item) => item.id === id)
-    if (note) {
+    const note = tree.find((item) => item.id === id) ?? templates.data?.find((item) => item.id === id)
+    if (note && !note.is_builtin) {
       setDeleteError(undefined)
       setDeleting(note)
     }

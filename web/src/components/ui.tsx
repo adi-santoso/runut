@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 /** Gaya isian tanpa lebar — pakai bila butuh lebar khusus (w-auto, w-64, …). */
@@ -50,6 +50,7 @@ export function Dialog({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
   // Event `close` bawaan juga terpicu saat kita sendiri menutup dialog (open → false), mis. saat pindah dari
   // catat cepat ke form lengkap. Teruskan ke onClose hanya bila dialog masih seharusnya terbuka (Esc dari user),
   // supaya tidak ikut menutup dialog berikutnya.
@@ -98,6 +99,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titleId}
       onClose={() => openRef.current && onClose()}
       // Esc: biarkan pemanggil menutup lewat state supaya animasi keluar ikut berjalan.
       onCancel={(e) => {
@@ -110,7 +112,7 @@ export function Dialog({
       {(open || holding) && (
         <div key={generation.current} className="p-5">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold">{shown.title}</h2>
+            <h2 id={titleId} className="text-base font-semibold">{shown.title}</h2>
             <button onClick={onClose} className="rounded-md p-1 text-faint hover:bg-sunken hover:text-ink" aria-label="Tutup">
               <X className="h-4 w-4" />
             </button>

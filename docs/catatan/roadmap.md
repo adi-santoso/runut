@@ -1,7 +1,6 @@
 # Roadmap fitur Catatan (gaya Notion) — tingkat 1–3
 
-Status: **direncanakan**. Dikerjakan oleh AI yang didelegasikan, satu tahap per branch, prompt di `docs/catatan/prompts/`.
-Setiap tahap direview (Claude) sebelum digabung ke `main`. Konteks umum proyek: `docs/konteks-ai.md`.
+Status: **implementasi 1A–3C selesai di branch `catatan-3c`**. Tahap 1A sudah masuk `main`. Tahap 1B–3C diuji bersama di database dev dan siap untuk review sebelum pemasangan. Prompt dan laporan tiap tahap tersedia di `docs/catatan/`. Konteks umum proyek: `docs/konteks-ai.md`.
 
 ## Tujuan
 

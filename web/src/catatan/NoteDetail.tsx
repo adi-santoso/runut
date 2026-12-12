@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { ChevronRight, SmilePlus, Star } from 'lucide-react'
@@ -6,7 +6,7 @@ import { EmojiPicker } from 'frimousse'
 import { RelatedNotes } from '@/components/RelatedNotes'
 import { Button, Dialog, ErrorText } from '@/components/ui'
 import { api, unwrap } from '@/api/client'
-import { noteTitle, restoreNoteVersion, useNote, useNoteActions, type Note, type NoteSummary, type NoteVersionSummary } from './hooks'
+import { noteKey, noteTitle, noteTreeKey, restoreNoteVersion, updateTreeNote, useNote, useNoteActions, type Note, type NoteSummary, type NoteVersionSummary } from './hooks'
 import { replaceOpenNote, useNoteSave } from './noteSave'
 import { NoteMenu } from './NoteMenu'
 import { NoteCover } from './NoteCover'
@@ -179,17 +179,27 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
     } catch (error) { onMessage(error instanceof Error ? error.message : 'Gagal membuat catatan dari template.') }
   }
   useEffect(() => {
+    if (note.is_template) return
+    let active = true
     const timer = window.setTimeout(() => {
       void unwrap(api.POST('/notes/{id}/opened', { params: { path: { id: note.id } } })).then((summary) => {
-        client.setQueryData<NoteSummary[]>(['notes', 'tree'], (items) => items?.map((item) => item.id === note.id ? { ...item, ...summary } : item))
-        client.setQueryData(['notes', 'recently-opened'], (items: NoteSummary[] | undefined) => {
-          const current = items?.filter((item) => item.id !== note.id) ?? []
-          return [summary, ...current].slice(0, 5)
+        if (!active) return
+        const cached = client.getQueryData<NoteSummary[]>(noteTreeKey)?.find(({ id }) => id === note.id)
+        const opened_at = summary.opened_at
+        updateTreeNote(client, note.id, { opened_at })
+        client.setQueryData<Note>(noteKey(note.id), (item) => item && { ...item, opened_at })
+        client.setQueryData<NoteSummary[]>(['notes', 'recently-opened'], (items) => {
+          if (!items) return items
+          const current = items.filter(({ id }) => id !== note.id)
+          return [{ ...summary, ...cached, opened_at }, ...current].slice(0, 5)
         })
       }).catch(() => undefined)
     }, 350)
-    return () => window.clearTimeout(timer)
-  }, [client, note.id])
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [client, note.id, note.is_template])
   useEffect(() => {
     if (!autoFocus) return
     const dialog = document.querySelector('dialog[open]')
@@ -207,11 +217,22 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
     observer.observe(dialog, { attributes: true, attributeFilter: ['open'] })
     return () => observer.disconnect()
   }, [autoFocus])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const textarea = titleRef.current
     if (!textarea) return
-    textarea.style.height = '0'
-    textarea.style.height = textarea.scrollHeight + 'px'
+    const adjust = () => {
+      textarea.style.height = '0'
+      textarea.style.height = textarea.scrollHeight + 'px'
+    }
+    adjust()
+    let width = textarea.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (width === textarea.clientWidth) return
+      width = textarea.clientWidth
+      adjust()
+    })
+    observer.observe(textarea)
+    return () => observer.disconnect()
   }, [save.title])
 
   async function resolve(overwrite: boolean) {
@@ -254,7 +275,7 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
   }
 
   return (
-    <div className={'note-detail-layout' + (historyOpen ? ' is-history-open' : '')}>
+    <div data-note-page={note.id} className={'note-detail-layout' + (historyOpen ? ' is-history-open' : '')}>
     <div className="note-detail-main">
       <header className="note-sticky sticky top-0 z-10 flex min-h-12 items-center gap-3 border-b border-line px-3 sm:px-5">
         <Breadcrumbs note={note} title={save.title} tree={tree} />

@@ -190,3 +190,15 @@ Sesuai mockup `mockup/dashboard-mockup.html`:
 - Halaman bersarang dengan ikon emoji, breadcrumb, pengurutan lewat drag, dan panel pohon.
 - Editor blok dengan simpan otomatis, resolusi konflik, dan konversi Markdown dari API.
 - Buka dari pencarian global ⌘/, pulihkan lewat Sampah, salin tautan, dan ekspor Markdown.
+
+### J2. Sebutan, todo, dan tambahan Markdown ✅
+
+- Sebut project, orang, PR, kegiatan, keputusan, atau catatan dengan `@`. Gunakan `[[` untuk menautkan halaman.
+- Ubah checklist menjadi todo dengan status tersinkron. Kaitkan catatan dengan project dan filter pohon.
+- Tambahkan Markdown lewat API dengan mempertahankan blok editor yang sudah ada.
+
+### J3. Lampiran, template, dan riwayat ✅
+
+- Tempel gambar atau seret berkas. Beri sampul gradien atau gambar dan atur posisinya.
+- Buat halaman dari template. Favorit bisa diurutkan dan halaman yang baru dibuka muncul di beranda dan palet.
+- Tinjau dan bandingkan versi terdahulu. Pemulihan menyimpan keadaan sebelumnya untuk aksi Batalkan.

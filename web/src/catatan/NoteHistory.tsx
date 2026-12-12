@@ -6,6 +6,8 @@ import { Button } from '@/components/ui'
 import { useNoteVersion, useNoteVersions, type Note, type NoteVersion, type NoteVersionSummary } from './hooks'
 import { noteMentionSchema } from './NoteMention'
 import './noteHistory.css'
+import './noteEditor.css'
+import './noteCover.css'
 
 const jakartaDateKey = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 function dayLabel(value: string) {
@@ -22,7 +24,7 @@ const reasonLabel = (reason: string, source: string) => ({ auto: 'perubahan otom
 
 type DiffLine = { text: string; kind: 'same' | 'add' | 'remove' }
 function lineDiff(before: string, after: string): DiffLine[] {
-  const a = before.split('\n').slice(0, 800), b = after.split('\n').slice(0, 800)
+  const a = before.split('\n').slice(0, 2000), b = after.split('\n').slice(0, 2000)
   if (a.length * b.length > 90_000) {
     let start = 0, endA = a.length, endB = b.length
     while (start < endA && start < endB && a[start] === b[start]) start++
@@ -44,14 +46,31 @@ function ReadOnlyPreview({ version }: { version: NoteVersion }) {
   const editor = useCreateBlockNote({ schema: noteMentionSchema, initialContent: version.content?.length ? version.content as never : undefined })
   const parsed = useRef(false)
   useEffect(() => {
-    if (parsed.current || version.content?.length || !version.content_md.trim()) return
+    if (parsed.current) return
     parsed.current = true
+    const hasContent = Boolean(version.content?.length)
+    const markdown = hasContent ? version.md_appendix : version.content_md
+    if (!markdown.trim()) return
+    let blocks
     try {
-      const blocks = editor.tryParseMarkdownToBlocks(version.content_md)
-      if (blocks.length) editor.replaceBlocks(editor.document, blocks)
-    } catch { /* Pratinjau tetap menampilkan blok kosong bila Markdown tidak dapat diparse. */ }
+      blocks = editor.tryParseMarkdownToBlocks(markdown)
+    } catch {
+      blocks = [{ type: 'paragraph' as const, content: markdown }]
+    }
+    if (!blocks.length) return
+    const last = editor.document.at(-1)
+    if (hasContent && last) editor.insertBlocks(blocks, last, 'after')
+    else editor.replaceBlocks(editor.document, blocks)
   }, [editor, version])
-  return <BlockNoteView editor={editor} editable={false} slashMenu={false} sideMenu={false} formattingToolbar={false} className="note-editor-theme note-history-preview" />
+  const cover = version.cover
+  return <>
+    {cover && <div className="note-cover mb-3 h-16 overflow-hidden rounded-md" data-gradient={cover.value} aria-hidden="true">
+      {cover.id && <img src={'/api/v1/uploads/' + cover.id + '/cover'} alt="" className="h-full w-full object-cover"
+        style={{ objectPosition: '50% ' + (cover.y ?? 50) + '%' }} />}
+    </div>}
+    <BlockNoteView editor={editor} editable={false} slashMenu={false} sideMenu={false} formattingToolbar={false}
+      className="note-editor-theme note-history-preview" />
+  </>
 }
 
 export function NoteHistory({ id, current, onClose, onRestore, restoring }: {
@@ -66,7 +85,8 @@ export function NoteHistory({ id, current, onClose, onRestore, restoring }: {
   useEffect(() => { if (selected === null && items.length) setSelected(items[0].id) }, [items, selected])
   const selectedIndex = items.findIndex((item) => item.id === selected)
   const chosen = items[selectedIndex]
-  const lines = useMemo(() => detail.data ? lineDiff(detail.data.content_md, current.content_md) : [], [detail.data, current.content_md])
+  const lines = useMemo(() => highlight && detail.data ? lineDiff(detail.data.content_md, current.content_md) : [], [highlight, detail.data, current.content_md])
+  const truncated = highlight && detail.data && [detail.data.content_md, current.content_md].some((markdown) => markdown.split('\n', 2001).length > 2000)
   useEffect(() => { panelRef.current?.focus() }, [])
   function onPanelKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape') {
@@ -100,12 +120,14 @@ export function NoteHistory({ id, current, onClose, onRestore, restoring }: {
       </nav>
       <section className="min-w-0 overflow-y-auto p-3" aria-live="polite">
         {detail.isPending && <div className="space-y-2 p-2" aria-busy="true"><div className="h-4 w-2/3 animate-pulse rounded bg-sunken" /><div className="h-4 w-full animate-pulse rounded bg-sunken" /></div>}
+        {detail.isError && <Button onClick={() => void detail.refetch()}>Muat ulang pratinjau</Button>}
         {detail.data && chosen && <div key={chosen.id} className="animate-fade">
           <div className="mb-3 flex items-center justify-between gap-2"><div className="min-w-0"><h3 className="truncate text-sm font-semibold">{chosen.title || 'Tanpa judul'}</h3><p className="text-[11px] text-muted">{dayLabel(chosen.created_at)} · {timeLabel(chosen.created_at)}</p></div>
             <div className="flex shrink-0"><Button variant="ghost" className="p-1.5" disabled={selectedIndex <= 0} aria-label="Versi lebih baru" onClick={() => setSelected(items[selectedIndex - 1]?.id)}><ArrowUp className="size-4" /></Button><Button variant="ghost" className="p-1.5" disabled={selectedIndex < 0 || selectedIndex >= items.length - 1} aria-label="Versi lebih lama" onClick={() => setSelected(items[selectedIndex + 1]?.id)}><ArrowDown className="size-4" /></Button></div>
           </div>
           <label className="mb-2 flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={highlight} onChange={(e) => setHighlight(e.target.checked)} />Sorot perubahan</label>
           <ReadOnlyPreview version={detail.data} />
+          {truncated && <p className="mt-2 text-xs text-muted">Perbandingan menampilkan 2.000 baris pertama.</p>}
           {highlight && <div className="mt-3 overflow-hidden rounded-lg border border-line font-mono text-[11px] leading-5">{lines.map((line, i) => <div key={i} className={'note-diff-line note-diff-' + line.kind}><span>{line.kind === 'add' ? '+' : line.kind === 'remove' ? '−' : ' '}</span><code>{line.text || ' '}</code></div>)}</div>}
           <div className="mt-3 flex flex-wrap gap-2"><Button variant="primary" disabled={restoring} onClick={() => onRestore(chosen)}><RotateCcw className="size-4" />Pulihkan versi ini</Button></div>
         </div>}
