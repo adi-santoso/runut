@@ -1,4 +1,4 @@
-import { BlockNoteSchema, defaultInlineContentSpecs } from '@blocknote/core'
+import { BlockNoteSchema, defaultBlockSpecs, defaultInlineContentSpecs } from '@blocknote/core'
 import { createReactInlineContentSpec as createReactSpec } from '@blocknote/react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -7,6 +7,8 @@ import { api, unwrap, type Schemas } from '@/api/client'
 import { useCapture } from '@/components/capture'
 import { noteTitle, useNoteTree } from './hooks'
 import { BookOpen, BriefcaseBusiness, CheckSquare, FileText, GitPullRequest, UserRound } from 'lucide-react'
+
+import { noteFileBlock } from './noteFileBlock'
 
 export type MentionKind = Schemas['MentionSuggestion']['kind']
 export type MentionSuggestion = Schemas['MentionSuggestion']
@@ -83,7 +85,7 @@ export const MentionInline = createReactSpec({
   },
 })
 
-export const noteMentionSchema = BlockNoteSchema.create({ inlineContentSpecs: { ...defaultInlineContentSpecs, mention: MentionInline } })
+export const noteMentionSchema = BlockNoteSchema.create({ blockSpecs: { ...defaultBlockSpecs, file: noteFileBlock }, inlineContentSpecs: { ...defaultInlineContentSpecs, mention: MentionInline } })
 
 export async function fetchMentionSuggestions(query: string, signal?: AbortSignal) {
   return unwrap(api.GET('/notes/mention-suggestions', { params: { query: { q: query, limit: 30 } }, signal }))

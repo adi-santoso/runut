@@ -61,7 +61,7 @@ function NoteEditor({ note, projectId = note.project_id, noteTitle = note.title,
         image.onerror = () => resolve()
         image.src = upload.url
       })
-      return { props: { url: upload.url, name: upload.filename, ...(upload.width ? { previewWidth: Math.min(upload.width, 720) } : {}) } }
+      return { props: { url: upload.url, name: upload.filename, ...(upload.width ? { previewWidth: Math.min(upload.width, 720) } : { uploadSize: upload.size_bytes }) } }
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : 'Unggahan gagal. Coba lagi.')
       window.setTimeout(() => setUploadError(''), 4200)
