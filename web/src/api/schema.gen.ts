@@ -2744,7 +2744,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Maksimal `limit` saran per jenis */
+            /** @description Maksimal lima saran per jenis dan `limit` saran keseluruhan */
             200: {
                 headers: {
                     [name: string]: unknown;

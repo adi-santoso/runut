@@ -120,44 +120,46 @@ const listMentionSuggestions = `-- name: ListMentionSuggestions :many
 WITH candidates AS (
     SELECT 'project'::text AS kind, p.id, p.name AS label, 'Project'::text AS sublabel, NULL::text AS icon,
            CASE WHEN lower(p.name) = lower($2::text) THEN 0 ELSE 1 END AS relevance, p.updated_at AS sort_at
-    FROM projects p LEFT JOIN project_repos pr ON pr.project_id = p.id
-    WHERE p.archived_at IS NULL AND ($2::text = '' OR p.name ILIKE '%' || $2 || '%' OR EXISTS (SELECT 1 FROM project_repos x WHERE x.project_id = p.id AND x.pattern ILIKE '%' || $2 || '%'))
+    FROM projects p
+    WHERE p.archived_at IS NULL AND ($2::text = '' OR p.name ILIKE $3::text OR EXISTS (SELECT 1 FROM project_repos x WHERE x.project_id = p.id AND x.pattern ILIKE $3::text))
     UNION ALL
     SELECT 'person', pe.id, pe.name, coalesce('@' || nullif(pe.github_login, ''), pe.role, 'Orang'), NULL::text,
            CASE WHEN lower(pe.name) = lower($2::text) THEN 0 ELSE 1 END, pe.updated_at
     FROM people pe
-    WHERE pe.active AND ($2::text = '' OR pe.name ILIKE '%' || $2 || '%' OR pe.github_login ILIKE '%' || $2 || '%')
+    WHERE pe.active AND ($2::text = '' OR pe.name ILIKE $3::text OR pe.github_login ILIKE $3::text)
     UNION ALL
     SELECT 'pull_request', pr.id, pr.title, pr.repo || '#' || pr.number || ' · ' || coalesce(pr.result::text, pr.state::text, 'PR'), NULL::text,
            CASE WHEN lower(pr.title) = lower($2::text) THEN 0 ELSE 1 END, pr.updated_at
     FROM pull_requests pr LEFT JOIN projects p ON p.id = pr.project_id
-    WHERE ($2::text = '' AND pr.review_date >= current_date - 7 OR $2::text <> '' AND (pr.title ILIKE '%' || $2 || '%' OR pr.repo ILIKE '%' || $2 || '%' OR pr.number::text ILIKE '%' || $2 || '%' OR coalesce(p.name, '') ILIKE '%' || $2 || '%'))
+    WHERE ($2::text = '' AND pr.review_date >= current_date - 7 OR $2::text <> '' AND (pr.title ILIKE $3::text OR pr.repo ILIKE $3::text OR pr.number::text ILIKE $3::text OR coalesce(p.name, '') ILIKE $3::text))
     UNION ALL
     SELECT 'activity', a.id, a.title, c.name || ' · ' || a.status::text, NULL::text,
            CASE WHEN lower(a.title) = lower($2::text) THEN 0 ELSE 1 END, a.updated_at
     FROM activities a JOIN categories c ON c.id = a.category_id LEFT JOIN projects p ON p.id = a.project_id
-    WHERE a.deleted_at IS NULL AND ($2::text = '' AND a.status <> 'done' OR $2::text <> '' AND (a.title ILIKE '%' || $2 || '%' OR coalesce(a.notes, '') ILIKE '%' || $2 || '%' OR coalesce(p.name, '') ILIKE '%' || $2 || '%'))
+    WHERE a.deleted_at IS NULL AND ($2::text = '' AND a.status <> 'done' OR $2::text <> '' AND (a.title ILIKE $3::text OR coalesce(a.notes, '') ILIKE $3::text OR coalesce(p.name, '') ILIKE $3::text))
     UNION ALL
     SELECT 'decision', d.id, d.title, 'Keputusan teknis' || coalesce(' · ' || p.name, ''), NULL::text,
            CASE WHEN lower(d.title) = lower($2::text) THEN 0 ELSE 1 END, d.updated_at
     FROM decisions d LEFT JOIN projects p ON p.id = d.project_id
-    WHERE d.deleted_at IS NULL AND $2::text <> '' AND (d.title ILIKE '%' || $2 || '%' OR coalesce(d.context, '') ILIKE '%' || $2 || '%' OR coalesce(p.name, '') ILIKE '%' || $2 || '%')
+    WHERE d.deleted_at IS NULL AND $2::text <> '' AND (d.title ILIKE $3::text OR coalesce(d.context, '') ILIKE $3::text OR coalesce(p.name, '') ILIKE $3::text)
     UNION ALL
     SELECT 'note', n.id, coalesce(nullif(n.title, ''), 'Tanpa judul'), 'Catatan', n.icon,
            CASE WHEN lower(n.title) = lower($2::text) THEN 0 ELSE 1 END, n.updated_at
     FROM notes n
-    WHERE n.deleted_at IS NULL AND ($2::text = '' OR n.title ILIKE '%' || $2 || '%' OR n.content_text ILIKE '%' || $2 || '%')
+    WHERE n.deleted_at IS NULL AND ($2::text = '' OR n.title ILIKE $3::text OR n.content_text ILIKE $3::text)
 ), ranked AS (
     SELECT kind, id, label, sublabel, icon, relevance, sort_at, row_number() OVER (PARTITION BY kind ORDER BY relevance, sort_at DESC, id DESC) AS rank FROM candidates
 )
 SELECT kind, id, label, sublabel, icon FROM ranked
-WHERE rank <= $1::int
-ORDER BY relevance, kind, id DESC
+WHERE rank <= 5
+ORDER BY relevance, rank, sort_at DESC, kind, id DESC
+LIMIT $1::int
 `
 
 type ListMentionSuggestionsParams struct {
-	Lim int32
-	Q   string
+	Lim     int32
+	Q       string
+	Pattern string
 }
 
 type ListMentionSuggestionsRow struct {
@@ -169,7 +171,7 @@ type ListMentionSuggestionsRow struct {
 }
 
 func (q *Queries) ListMentionSuggestions(ctx context.Context, arg ListMentionSuggestionsParams) ([]ListMentionSuggestionsRow, error) {
-	rows, err := q.db.Query(ctx, listMentionSuggestions, arg.Lim, arg.Q)
+	rows, err := q.db.Query(ctx, listMentionSuggestions, arg.Lim, arg.Q, arg.Pattern)
 	if err != nil {
 		return nil, err
 	}

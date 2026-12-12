@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -46,6 +47,30 @@ func TestNoteRefsTersinkronSaatBuatDanUbah(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := Note(created.(CreateNote201JSONResponse))
+	prBacklinks, err := s.ListNoteBacklinks(ctx, ListNoteBacklinksRequestObject{Params: ListNoteBacklinksParams{Kind: MentionKindPullRequest, Id: 42}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := prBacklinks.(ListNoteBacklinks200JSONResponse); len(got) != 1 || got[0].Id != n.Id {
+		t.Fatalf("backlinks PR = %+v, mau catatan %d", got, n.Id)
+	}
+	linkMD := "[halaman](catatanku://note/" + fmt.Sprint(n.Id) + ")"
+	linkTitle := "[UJI-TES] backlink"
+	linked, err := s.CreateNote(ctx, CreateNoteRequestObject{Body: &NoteCreate{Title: &linkTitle, ContentMd: &linkMD}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	linkedNote := Note(linked.(CreateNote201JSONResponse))
+	if len(linkedNote.Backlinks) != 0 {
+		t.Fatalf("catatan baru tak semestinya punya backlink: %+v", linkedNote.Backlinks)
+	}
+	noteBacklinks, err := s.ListNoteBacklinks(ctx, ListNoteBacklinksRequestObject{Params: ListNoteBacklinksParams{Kind: MentionKindNote, Id: n.Id}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := noteBacklinks.(ListNoteBacklinks200JSONResponse); len(got) != 1 || got[0].Id != linkedNote.Id {
+		t.Fatalf("backlinks catatan = %+v, mau catatan %d", got, linkedNote.Id)
+	}
 	empty, err := s.ListNoteMentionSuggestions(ctx, ListNoteMentionSuggestionsRequestObject{Params: ListNoteMentionSuggestionsParams{}})
 	if err != nil {
 		t.Fatalf("saran kosong gagal: %v, %v", empty, err)

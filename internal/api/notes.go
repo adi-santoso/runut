@@ -93,7 +93,7 @@ func toBacklinkSummary(r store.ListNoteBacklinksRow) NoteSummary {
 }
 
 func (s *Server) ListNoteMentionSuggestions(ctx context.Context, r ListNoteMentionSuggestionsRequestObject) (ListNoteMentionSuggestionsResponseObject, error) {
-	limit := 5
+	limit := 30
 	if r.Params.Limit != nil {
 		limit = *r.Params.Limit
 	}
@@ -104,9 +104,10 @@ func (s *Server) ListNoteMentionSuggestions(ctx context.Context, r ListNoteMenti
 	if r.Params.Q != nil {
 		query = *r.Params.Q
 	}
-	query = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query)
+	query = strings.TrimSpace(query)
+	pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query) + "%"
 	q := s.q()
-	rows, err := q.ListMentionSuggestions(ctx, store.ListMentionSuggestionsParams{Lim: int32(limit), Q: query})
+	rows, err := q.ListMentionSuggestions(ctx, store.ListMentionSuggestionsParams{Lim: int32(limit), Q: query, Pattern: pattern})
 	if err != nil {
 		return nil, err
 	}
