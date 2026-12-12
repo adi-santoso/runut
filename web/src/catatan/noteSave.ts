@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { matchesNoteDraft } from './noteDraft'
 import { cacheNote, getNote, NoteRequestError, noteTreeKey, patchNote, updateTreeNote, type Note, type NotePatch } from './hooks'
 
 export type NoteChanges = Omit<NotePatch, 'version' | 'source'>
 type SavePhase = 'idle' | 'saving' | 'saved' | 'failed' | 'conflict'
-type Draft = { version: number; fields: NoteChanges }
+type Draft = { version: number; fields: NoteChanges; sending?: NoteChanges }
 type SaveSnapshot = { phase: SavePhase; title: string; icon: string | null; project_id: number | null; reloaded?: Note }
 
 class NoteSave {
@@ -27,14 +28,19 @@ class NoteSave {
     try {
       const stored = sessionStorage.getItem(this.draftKey)
       if (stored) {
-        const { version, fields } = JSON.parse(stored) as Draft
+        const { version, fields, sending } = JSON.parse(stored) as Draft
+        if (version < note.version && matchesNoteDraft(note, fields)) {
+          sessionStorage.removeItem(this.draftKey)
+          return
+        }
+        const writeAcknowledged = version + 1 === note.version && sending && matchesNoteDraft(note, sending)
         this.recovering = true
         this.pending = fields
         this.snapshot = {
           title: fields.title ?? note.title,
           icon: fields.icon === undefined ? note.icon : fields.icon || null,
           project_id: fields.project_id === undefined ? note.project_id : fields.project_id,
-          phase: version === note.version ? 'saving' : 'conflict',
+          phase: version === note.version || writeAcknowledged ? 'saving' : 'conflict',
         }
       }
     } catch {
@@ -77,7 +83,7 @@ class NoteSave {
     try {
       const fields = this.fields()
       if (Object.keys(fields).length) {
-        sessionStorage.setItem(this.draftKey, JSON.stringify({ version: this.latest.version, fields }))
+        sessionStorage.setItem(this.draftKey, JSON.stringify({ version: this.latest.version, fields, sending: this.request ? this.sending : undefined }))
         this.recovering = true
       } else if (this.recovering) {
         sessionStorage.removeItem(this.draftKey)
