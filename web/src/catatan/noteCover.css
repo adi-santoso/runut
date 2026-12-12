@@ -1,0 +1,27 @@
+.note-cover {
+  background-color: rgb(var(--sunken));
+}
+.note-cover[data-adjusting='true'] {
+  cursor: grab;
+  touch-action: none;
+}
+.note-cover[data-adjusting='true']:active {
+  cursor: grabbing;
+}
+.note-cover[data-gradient='luminous'] {
+  background-image: radial-gradient(ellipse at 14% 22%, rgb(var(--accent) / .86), transparent 70%),
+    linear-gradient(145deg, rgb(var(--surface)), rgb(var(--accent) / .28));
+}
+.note-cover[data-gradient='aurora'] {
+  background-image: radial-gradient(ellipse at 75% 0%, rgb(var(--ok) / .65), transparent 70%),
+    radial-gradient(ellipse at 0% 95%, rgb(var(--accent2) / .78), transparent 65%),
+    linear-gradient(135deg, rgb(var(--accent) / .57), rgb(var(--bg)));
+}
+.note-cover[data-gradient='senja'] {
+  background-image: radial-gradient(ellipse at 72% 115%, rgb(var(--warn) / .88), transparent 73%),
+    linear-gradient(120deg, rgb(var(--accent2) / .73), rgb(var(--bg)));
+}
+.note-cover[data-gradient='hutan'] {
+  background-image: radial-gradient(ellipse at 80% 25%, rgb(var(--ok) / .8), transparent 75%),
+    linear-gradient(150deg, rgb(var(--accent) / .47), rgb(var(--bg)));
+}

@@ -8,6 +8,8 @@ import type { NoteChanges } from './noteSave'
 import { noteEditorId } from './noteEditorId'
 import { MentionIcon, fetchMentionSuggestions, noteMentionSchema, type MentionSuggestion } from './NoteMention'
 import { NoteTodo } from './NoteTodo'
+import { uploadNoteFile } from './noteUpload'
+import { NoteImageLightbox } from './NoteImageLightbox'
 import '@blocknote/mantine/style.css'
 import './noteEditor.css'
 
@@ -43,12 +45,37 @@ function NoteEditor({ note, projectId = note.project_id, noteTitle = note.title,
   const theme = useEditorTheme()
   const navigate = useNavigate()
   const { mutateAsync: createNote } = useCreateNote()
+  const [uploads, setUploads] = useState<Record<string, { filename: string; percent: number }>>({})
+  const [uploadError, setUploadError] = useState('')
+  const uploadFile = useCallback(async (file: File, blockId?: string) => {
+    const key = blockId || crypto.randomUUID()
+    setUploads((current) => ({ ...current, [key]: { filename: file.name, percent: 0 } }))
+    try {
+      const upload = await uploadNoteFile(file, (percent) => setUploads((current) => ({
+        ...current, [key]: { filename: file.name, percent },
+      })))
+      if (upload.mime.startsWith('image/')) await new Promise<void>((resolve) => {
+        const image = new Image()
+        image.onload = () => resolve()
+        image.onerror = () => resolve()
+        image.src = upload.url
+      })
+      return { props: { url: upload.url, name: upload.filename, ...(upload.width ? { previewWidth: Math.min(upload.width, 720) } : {}) } }
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Unggahan gagal. Coba lagi.')
+      window.setTimeout(() => setUploadError(''), 4200)
+      throw error
+    } finally {
+      setUploads((current) => { const next = { ...current }; delete next[key]; return next })
+    }
+  }, [])
   const editor = useCreateBlockNote({
     dictionary: noteEditorId,
     schema: noteMentionSchema,
     initialContent: note.content?.length ? note.content as NoteBlock[] : undefined,
     domAttributes: { editor: { 'aria-label': 'Isi catatan', 'aria-multiline': 'true' } },
     dropCursor: { color: 'rgb(var(--accent))' },
+    uploadFile,
   })
   const initialized = useRef(false)
   const mergeAppendix = useRef(false)
@@ -172,12 +199,18 @@ function NoteEditor({ note, projectId = note.project_id, noteTitle = note.title,
       {appendixNotice && <p className="animate-fade absolute -top-4 text-xs text-muted" role="status">
         {note.source === 'claude' ? 'Isi ditambahkan oleh Claude' : 'Isi tambahan digabung'}
       </p>}
-      <BlockNoteView editor={editor} theme={theme} className="note-editor-theme" data-note-editor
+      <NoteImageLightbox><BlockNoteView editor={editor} theme={theme} className="note-editor-theme" data-note-editor
       slashMenu={false} sideMenu={false} formattingToolbar={false} onChange={changed} onKeyDownCapture={onBackspace}>
       <NoteTodo editor={editor} callbacks={{ noteId: note.id, noteTitle, projectId, onError: () => undefined }} />
       <SuggestionMenuController triggerCharacter="@" getItems={getMentionItems} />
       <SuggestionMenuController triggerCharacter="[[" getItems={getPageItems} />
-      </BlockNoteView>
+      </BlockNoteView></NoteImageLightbox>
+      {Object.entries(uploads).map(([id, upload]) => <div key={id} className="note-upload-progress" role="status" aria-live="polite">
+        <span className="min-w-0 truncate">Mengunggah {upload.filename}</span>
+        <span className="shrink-0 tabular-nums">{upload.percent}%</span>
+        <span className="note-upload-progress-track"><span style={{ width: `${upload.percent}%` }} /></span>
+      </div>)}
+      {uploadError && <div role="alert" className="note-upload-error">{uploadError}</div>}
     </>
   )
 }

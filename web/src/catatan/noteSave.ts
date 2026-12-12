@@ -6,7 +6,7 @@ import { cacheNote, getNote, NoteRequestError, noteTreeKey, patchNote, updateTre
 export type NoteChanges = Omit<NotePatch, 'version' | 'source'>
 type SavePhase = 'idle' | 'saving' | 'saved' | 'failed' | 'conflict'
 type Draft = { version: number; fields: NoteChanges; sending?: NoteChanges }
-type SaveSnapshot = { phase: SavePhase; title: string; icon: string | null; project_id: number | null; reloaded?: Note }
+type SaveSnapshot = { phase: SavePhase; title: string; icon: string | null; project_id: number | null; cover: Note['cover'] | null; reloaded?: Note }
 
 class NoteSave {
   private pending: NoteChanges = {}
@@ -24,7 +24,7 @@ class NoteSave {
 
   constructor(private client: QueryClient, note: Note) {
     this.latest = note
-    this.snapshot = { phase: 'idle', title: note.title, icon: note.icon, project_id: note.project_id }
+    this.snapshot = { phase: 'idle', title: note.title, icon: note.icon, project_id: note.project_id, cover: note.cover ?? null }
     try {
       const stored = sessionStorage.getItem(this.draftKey)
       if (stored) {
@@ -40,6 +40,7 @@ class NoteSave {
           title: fields.title ?? note.title,
           icon: fields.icon === undefined ? note.icon : fields.icon || null,
           project_id: fields.project_id === undefined ? note.project_id : fields.project_id,
+          cover: fields.cover === undefined ? note.cover ?? null : fields.cover,
           phase: version === note.version || writeAcknowledged ? 'saving' : 'conflict',
         }
       }
@@ -135,10 +136,9 @@ class NoteSave {
       if (changes.title !== undefined) view.title = changes.title
       if (changes.icon !== undefined) view.icon = changes.icon || null
       if (changes.project_id !== undefined) view.project_id = changes.project_id
-      if (Object.keys(view).length) {
-        this.publish(view)
-        updateTreeNote(this.client, this.id, view)
-      }
+      if (Object.keys(view).length) updateTreeNote(this.client, this.id, view)
+      if (changes.cover !== undefined) view.cover = changes.cover
+      this.publish(view)
     }
     if (this.snapshot.phase === 'conflict') return
     this.attempts = 0
@@ -178,7 +178,7 @@ class NoteSave {
           project_id: this.pending.project_id === undefined ? note.project_id : this.pending.project_id,
         }
         updateTreeNote(this.client, this.id, view)
-        this.publish({ ...view, phase: this.makeContent || Object.keys(this.pending).length ? 'saving' : 'saved' })
+        this.publish({ ...view, cover: this.pending.cover === undefined ? note.cover ?? null : this.pending.cover, phase: this.makeContent || Object.keys(this.pending).length ? 'saving' : 'saved' })
         if (this.snapshot.phase === 'saved') {
           this.timer = window.setTimeout(() => this.publish({ phase: 'idle' }), 1500)
         }
@@ -221,7 +221,7 @@ class NoteSave {
       this.makeContent = undefined
       this.storeDraft()
       cacheNote(this.client, latest)
-      this.publish({ phase: 'idle', title: latest.title, icon: latest.icon, project_id: latest.project_id, reloaded: latest })
+      this.publish({ phase: 'idle', title: latest.title, icon: latest.icon, project_id: latest.project_id, cover: latest.cover ?? null, reloaded: latest })
     }
   }
 }

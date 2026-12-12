@@ -7,6 +7,7 @@ import { Button, ErrorText } from '@/components/ui'
 import { noteTitle, useNote, type Note, type NoteSummary } from './hooks'
 import { useNoteSave } from './noteSave'
 import { NoteMenu } from './NoteMenu'
+import { NoteCover } from './NoteCover'
 import { NoteProject } from './NoteProject'
 import './noteDetail.css'
 
@@ -213,7 +214,10 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
             <ErrorText error={resolutionError} />
           </div>
         )}
-        <NoteIcon value={save.icon} onChange={(icon) => save.change({ icon })} />
+        <NoteCover cover={save.cover} onChange={(cover) => save.change({ cover })} onMessage={onMessage} />
+        <div className={save.cover && save.icon ? 'relative -mt-12 ml-4 w-fit' : ''}>
+          <NoteIcon value={save.icon} onChange={(icon) => save.change({ icon })} />
+        </div>
         <textarea
           aria-label="Judul catatan"
           ref={titleRef}

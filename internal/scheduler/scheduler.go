@@ -13,6 +13,7 @@ import (
 	"catatanku/internal/sprint"
 	"catatanku/internal/store"
 	"catatanku/internal/trash"
+	"catatanku/internal/uploads"
 )
 
 type Scheduler struct {
@@ -21,7 +22,8 @@ type Scheduler struct {
 	Loc     *time.Location
 	// BackupAt adalah jam backup harian (HH:MM). Bila aplikasi baru menyala setelah jam itu dan
 	// backup hari ini belum ada, backup langsung dibuat.
-	BackupAt string
+	BackupAt  string
+	UploadDir string
 	// Sync GitHub otomatis: Senin–Jumat, antara SyncFrom dan SyncTo, setiap SyncEvery.
 	Sync      *prsync.Service
 	SyncEvery time.Duration
@@ -33,8 +35,9 @@ type Scheduler struct {
 	QueueEvery time.Duration
 	lastQueue  time.Time
 	// Pengingat sore: notifikasi bila hari kerja itu belum ada catatan selain review PR.
-	AppURL       string
-	lastReminder string // tanggal (YYYY-MM-DD) pengingat terakhir dikirim
+	AppURL            string
+	lastReminder      string // tanggal (YYYY-MM-DD) pengingat terakhir dikirim
+	lastUploadCleanup string // tanggal (YYYY-MM-DD) pembersihan upload terakhir dicoba
 }
 
 // Run memeriksa jadwal setiap menit sampai ctx selesai.
@@ -57,18 +60,30 @@ func (s *Scheduler) Run(ctx context.Context) {
 
 func (s *Scheduler) tick(ctx context.Context) {
 	now := time.Now().In(s.Loc)
-	if now.Format("15:04") >= s.BackupAt && !s.Backups.HasToday(now) {
-		if f, err := s.Backups.Create(ctx, "harian"); err != nil {
-			slog.Error("backup harian gagal", "err", err)
-		} else {
-			slog.Info("backup harian dibuat", "file", f.Name)
-			if n, _ := s.Backups.Prune(now); n > 0 {
-				slog.Info("backup lama dihapus", "jumlah", n)
+	if now.Format("15:04") >= s.BackupAt {
+		if !s.Backups.HasToday(now) {
+			if f, err := s.Backups.Create(ctx, "harian"); err != nil {
+				slog.Error("backup harian gagal", "err", err)
+			} else {
+				slog.Info("backup harian dibuat", "file", f.Name)
+				if n, _ := s.Backups.Prune(now); n > 0 {
+					slog.Info("backup lama dihapus", "jumlah", n)
+				}
+				if n, err := trash.PurgeExpired(ctx, s.Sync.Pool, time.Now()); err != nil {
+					slog.Error("membersihkan sampah gagal", "err", err)
+				} else if n > 0 {
+					slog.Info("sampah lama dihapus permanen", "jumlah", n)
+				}
 			}
-			if n, err := trash.PurgeExpired(ctx, s.Sync.Pool, time.Now()); err != nil {
-				slog.Error("membersihkan sampah gagal", "err", err)
+		}
+		day := now.Format("2006-01-02")
+		if s.UploadDir != "" && s.lastUploadCleanup != day && s.Backups.HasToday(now) {
+			s.lastUploadCleanup = day
+			n, err := uploads.CleanupUnreferenced(ctx, s.Sync.Pool, uploads.Store{Dir: s.UploadDir}, now)
+			if err != nil {
+				slog.Error("membersihkan upload yatim gagal", "err", err)
 			} else if n > 0 {
-				slog.Info("sampah lama dihapus permanen", "jumlah", n)
+				slog.Info("upload yatim dihapus", "jumlah", n)
 			}
 		}
 	}

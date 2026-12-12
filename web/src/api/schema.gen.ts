@@ -711,6 +711,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unggah berkas atau gambar untuk Catatan (maksimum 25 MB) */
+        post: operations["uploadFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uploads/{id}/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ambil berkas yang sudah diunggah */
+        get: operations["getUpload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/search": {
         parameters: {
             query?: never;
@@ -1454,6 +1488,7 @@ export interface components {
             content_md: string;
             /** @description Markdown tambahan yang belum dimasukkan ke blok editor */
             md_appendix: string;
+            cover: components["schemas"]["NoteCover"] | null;
             /** @description Naik 1 tiap perubahan; dipakai di PATCH */
             version: number;
             /** @enum {string} */
@@ -1508,6 +1543,8 @@ export interface components {
              * @description `null` mengosongkan project; tidak dikirim = tidak diubah
              */
             project_id?: number | null;
+            /** @description null menghapus sampul; field tidak dikirim berarti tidak diubah */
+            cover?: components["schemas"]["NoteCover"] | null;
             /** @enum {string} */
             source?: "web" | "api" | "claude";
         };
@@ -1519,6 +1556,29 @@ export interface components {
              * @enum {string}
              */
             source: "web" | "api" | "claude";
+        };
+        NoteCover: {
+            /** @enum {string} */
+            type: "gradient" | "upload";
+            /**
+             * @description Preset gradien
+             * @enum {string}
+             */
+            value?: "luminous" | "aurora" | "senja" | "hutan";
+            /** @description ID hash upload */
+            id?: string;
+            /** @description Posisi vertikal sampul gambar */
+            y?: number;
+        };
+        Upload: {
+            id: string;
+            url: string;
+            filename: string;
+            mime: string;
+            /** Format: int64 */
+            size_bytes: number;
+            width: number | null;
+            height: number | null;
         };
         NoteMove: {
             /**
@@ -3003,6 +3063,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Note"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    uploadFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Berkas tersimpan dengan ID hash SHA-256 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Isi berkas */
+            200: {
+                headers: {
+                    /** @example nosniff */
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/gif": string;
+                    "image/webp": string;
+                    "application/pdf": string;
+                    "application/zip": string;
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation": string;
+                    "text/plain; charset=utf-8": string;
+                    "text/markdown; charset=utf-8": string;
+                    "text/csv; charset=utf-8": string;
                 };
             };
             default: components["responses"]["Problem"];

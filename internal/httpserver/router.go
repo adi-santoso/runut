@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"catatanku/internal/api"
+	"catatanku/internal/uploads"
 	"catatanku/web"
 
 	"github.com/go-chi/chi/v5"
@@ -18,7 +19,7 @@ import (
 // New merangkai router: /api/v1 (kontrak OpenAPI), /api/docs, dan SPA React.
 func New(srv *api.Server) (http.Handler, error) {
 	r := chi.NewRouter()
-	r.Use(middleware.Recoverer, requestLog)
+	r.Use(middleware.Recoverer, requestLog, capUploadBody)
 
 	api.HandlerWithOptions(
 		api.NewStrictHandlerWithOptions(srv, nil, api.StrictHTTPServerOptions{
@@ -78,6 +79,22 @@ func spa(dist fs.FS) http.Handler {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Write(index)
+	})
+}
+
+// Batasi seluruh multipart sebelum pembungkus strict membuka reader.
+func capUploadBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/uploads" {
+			if r.ContentLength > uploads.MaxRequestSize {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(http.StatusRequestEntityTooLarge)
+				_ = json.NewEncoder(w).Encode(api.Problem{Status: http.StatusRequestEntityTooLarge, Title: "Unggahan terlalu besar"})
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, uploads.MaxRequestSize)
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 

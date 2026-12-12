@@ -897,6 +897,58 @@ paths:
               schema: { $ref: "#/components/schemas/Note" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /uploads:
+    post:
+      operationId: uploadFile
+      tags: [catatan]
+      summary: Unggah berkas atau gambar untuk Catatan (maksimum 25 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: Berkas tersimpan dengan ID hash SHA-256
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Upload" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /uploads/{id}/{filename}:
+    get:
+      operationId: getUpload
+      tags: [catatan]
+      summary: Ambil berkas yang sudah diunggah
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{64}$' } }
+        - { name: filename, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Isi berkas
+          headers:
+            X-Content-Type-Options: { schema: { type: string }, example: nosniff }
+            Cache-Control: { schema: { type: string } }
+            Content-Disposition: { schema: { type: string } }
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/gif: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+            application/zip: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.presentationml.presentation: { schema: { type: string, format: binary } }
+            'text/plain; charset=utf-8': { schema: { type: string, format: binary } }
+            'text/markdown; charset=utf-8': { schema: { type: string, format: binary } }
+            'text/csv; charset=utf-8': { schema: { type: string, format: binary } }
+        default: { $ref: "#/components/responses/Problem" }
+
   /search:
     get:
       operationId: search
@@ -1637,7 +1689,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/NoteSummary"
         - type: object
-          required: [content, content_md, md_appendix, version, source, created_at, breadcrumbs, backlinks]
+          required: [content, content_md, md_appendix, cover, version, source, created_at, breadcrumbs, backlinks]
           properties:
             content:
               type: array
@@ -1646,6 +1698,9 @@ components:
               items: { type: object, additionalProperties: true }
             content_md: { type: string }
             md_appendix: { type: string, description: Markdown tambahan yang belum dimasukkan ke blok editor }
+            cover:
+              allOf: [{ $ref: "#/components/schemas/NoteCover" }]
+              nullable: true
             version: { type: integer, description: Naik 1 tiap perubahan; dipakai di PATCH }
             source: { type: string, enum: [web, api, claude, import] }
             created_at: { type: string, format: date-time }
@@ -1695,6 +1750,12 @@ components:
           description: "`null` mengosongkan project; tidak dikirim = tidak diubah"
           x-go-type: NullableInt64
           x-go-type-skip-optional-pointer: true
+        cover:
+          allOf: [{ $ref: "#/components/schemas/NoteCover" }]
+          nullable: true
+          description: null menghapus sampul; field tidak dikirim berarti tidak diubah
+          x-go-type: NullableNoteCover
+          x-go-type-skip-optional-pointer: true
         source: { type: string, enum: [web, api, claude] }
 
     NoteAppend:
@@ -1703,6 +1764,27 @@ components:
       properties:
         content_md: { type: string, minLength: 1, description: Markdown yang ditambahkan di akhir }
         source: { type: string, enum: [web, api, claude], default: api }
+
+    NoteCover:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [gradient, upload] }
+        value: { type: string, enum: [luminous, aurora, senja, hutan], description: Preset gradien, wajib bila type=gradient }
+        id: { type: string, pattern: '^[0-9a-f]{64}$', description: ID hash upload, wajib bila type=upload }
+        y: { type: integer, minimum: 0, maximum: 100, description: Posisi vertikal sampul gambar }
+
+    Upload:
+      type: object
+      required: [id, url, filename, mime, size_bytes, width, height]
+      properties:
+        id: { type: string, pattern: '^[0-9a-f]{64}$' }
+        url: { type: string }
+        filename: { type: string }
+        mime: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        width: { type: integer, nullable: true }
+        height: { type: integer, nullable: true }
 
     NoteMove:
       type: object

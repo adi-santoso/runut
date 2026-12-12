@@ -103,7 +103,7 @@ func fatal(err error) {
 }
 
 func backups(cfg config.Config) *backup.Service {
-	return &backup.Service{Dir: cfg.BackupDir, DatabaseURL: cfg.DatabaseURL, KeepDays: 30}
+	return &backup.Service{Dir: cfg.BackupDir, UploadDir: cfg.UploadDir, DatabaseURL: cfg.DatabaseURL, KeepDays: 30}
 }
 
 // connect membuka koneksi; saat login, PostgreSQL bisa belum siap, jadi dicoba ulang sampai wait habis.
@@ -145,13 +145,13 @@ func serve(ctx context.Context, cfg config.Config) error {
 	bk := backups(cfg)
 	syncer := &prsync.Service{Pool: pool, Loc: cfg.Location}
 	queue := &prqueue.Service{Pool: pool, Sync: syncer}
-	handler, err := httpserver.New(&api.Server{Pool: pool, Sprints: sprints, Backups: bk, Sync: syncer, Queue: queue, Loc: cfg.Location, AppURL: "http://" + cfg.Addr})
+	handler, err := httpserver.New(&api.Server{Pool: pool, Sprints: sprints, Backups: bk, UploadDir: cfg.UploadDir, Sync: syncer, Queue: queue, Loc: cfg.Location, AppURL: "http://" + cfg.Addr})
 	if err != nil {
 		return err
 	}
 	if cfg.Scheduler {
 		go (&scheduler.Scheduler{
-			Backups: bk, Sprints: sprints, Loc: cfg.Location, BackupAt: "03:00",
+			Backups: bk, UploadDir: cfg.UploadDir, Sprints: sprints, Loc: cfg.Location, BackupAt: "03:00",
 			Sync: syncer, SyncEvery: 2 * time.Hour, SyncFrom: "08:00", SyncTo: "19:00",
 			Queue: queue, QueueEvery: 15 * time.Minute,
 			AppURL: "http://" + cfg.Addr,

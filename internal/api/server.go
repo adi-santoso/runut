@@ -21,13 +21,14 @@ import (
 
 // Server mengimplementasikan StrictServerInterface (kontrak dari api/openapi.yaml).
 type Server struct {
-	Pool    *pgxpool.Pool
-	Sprints *sprint.Service
-	Backups *backup.Service
-	Sync    *prsync.Service
-	Queue   *prqueue.Service
-	Loc     *time.Location
-	AppURL  string // mis. http://127.0.0.1:7777, untuk tautan di notifikasi
+	Pool      *pgxpool.Pool
+	Sprints   *sprint.Service
+	Backups   *backup.Service
+	UploadDir string
+	Sync      *prsync.Service
+	Queue     *prqueue.Service
+	Loc       *time.Location
+	AppURL    string // mis. http://127.0.0.1:7777, untuk tautan di notifikasi
 }
 
 var _ StrictServerInterface = (*Server)(nil)

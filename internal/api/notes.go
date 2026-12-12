@@ -10,6 +10,7 @@ import (
 
 	"catatanku/internal/notes"
 	"catatanku/internal/store"
+	"catatanku/internal/uploads"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -21,6 +22,52 @@ const snippetLen = 140
 type NullableInt64 struct {
 	Set   bool
 	Value *int64
+}
+
+// NullableNoteCover membedakan cover yang tidak dikirim dari null (hapus sampul).
+type NullableNoteCover struct {
+	Set   bool
+	Value *NoteCover
+}
+
+func (n *NullableNoteCover) UnmarshalJSON(b []byte) error {
+	n.Set = true
+	if string(b) == "null" {
+		n.Value = nil
+		return nil
+	}
+	var value NoteCover
+	if err := json.Unmarshal(b, &value); err != nil {
+		return err
+	}
+	n.Value = &value
+	return nil
+}
+
+func (n NullableNoteCover) MarshalJSON() ([]byte, error) {
+	if n.Value == nil {
+		return []byte("null"), nil
+	}
+	return json.Marshal(n.Value)
+}
+
+func validateNoteCover(c NoteCover) error {
+	switch c.Type {
+	case NoteCoverTypeGradient:
+		if c.Value == nil || !c.Value.Valid() || c.Id != nil || c.Y != nil {
+			return badRequest("cover gradien wajib memakai preset yang dikenal")
+		}
+	case NoteCoverTypeUpload:
+		if c.Id == nil || c.Y == nil || *c.Y < 0 || *c.Y > 100 || c.Value != nil {
+			return badRequest("cover gambar wajib berisi id upload dan posisi y 0–100")
+		}
+		if _, err := (uploads.Store{}).Path(*c.Id); err != nil {
+			return badRequest("id upload cover tidak valid")
+		}
+	default:
+		return badRequest("jenis cover tidak dikenal")
+	}
+	return nil
 }
 
 func (n *NullableInt64) UnmarshalJSON(b []byte) error {
@@ -342,7 +389,19 @@ func (s *Server) UpdateNote(ctx context.Context, r UpdateNoteRequestObject) (Upd
 		src := store.EntrySource(*b.Source)
 		p.Source = &src
 	}
-	changes := p.Title != nil || p.SetIcon || p.SetContent || p.SetProject || p.SetAppendix
+	if b.Cover.Set && b.Cover.Value != nil {
+		if err := validateNoteCover(*b.Cover.Value); err != nil {
+			return nil, err
+		}
+		cover, err := json.Marshal(b.Cover.Value)
+		if err != nil {
+			return nil, badRequest("cover tidak valid: " + err.Error())
+		}
+		p.SetCover, p.Cover = true, cover
+	} else if b.Cover.Set {
+		p.SetCover = true
+	}
+	changes := p.Title != nil || p.SetIcon || p.SetContent || p.SetProject || p.SetAppendix || p.SetCover
 
 	var out Note
 	err := s.inTx(ctx, func(q *store.Queries) error {
@@ -367,6 +426,14 @@ func (s *Server) UpdateNote(ctx context.Context, r UpdateNoteRequestObject) (Upd
 			if mergeAppendix {
 				p.SetAppendix = true
 				p.MdAppendix = noteValuePtr("")
+			}
+			if b.Cover.Set && b.Cover.Value != nil && b.Cover.Value.Type == NoteCoverTypeUpload {
+				if _, err := q.GetUpload(ctx, *b.Cover.Value.Id); err != nil {
+					if errors.Is(err, pgx.ErrNoRows) {
+						return badRequest("berkas cover tidak ditemukan")
+					}
+					return err
+				}
 			}
 			n, err := q.UpdateNote(ctx, p)
 			if err != nil {

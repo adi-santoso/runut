@@ -112,7 +112,7 @@ export const noteEditorId: typeof en = {
 
 const slashKeys = [
   'paragraph', 'heading', 'heading_2', 'heading_3', 'bullet_list', 'numbered_list', 'check_list',
-  'toggle_list', 'quote', 'code_block', 'table', 'divider', 'image',
+  'toggle_list', 'quote', 'code_block', 'table', 'divider', 'image', 'file',
 ] as const
 
 export const noteSlashTitles = new Set(slashKeys.map((key) => noteEditorId.slash_menu[key].title))

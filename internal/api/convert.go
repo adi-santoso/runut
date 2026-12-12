@@ -216,10 +216,18 @@ func toNote(r store.GetNoteRow, ancestors []store.NoteAncestorsRow) (Note, error
 		}
 		content = &blocks
 	}
+	var cover *NoteCover
+	if len(r.Cover) > 0 && string(r.Cover) != "null" {
+		var value NoteCover
+		if err := json.Unmarshal(r.Cover, &value); err != nil {
+			return Note{}, fmt.Errorf("cover catatan %d tidak valid: %w", r.ID, err)
+		}
+		cover = &value
+	}
 	return Note{
 		Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon, ProjectId: r.ProjectID,
 		UpdatedAt: r.UpdatedAt, HasChildren: r.HasChildren, Snippet: notes.Snippet(r.ContentText, snippetLen),
-		Content: content, ContentMd: r.ContentMd, MdAppendix: r.MdAppendix, Version: int(r.Version), Source: NoteSource(r.Source),
+		Content: content, ContentMd: r.ContentMd, MdAppendix: r.MdAppendix, Cover: cover, Version: int(r.Version), Source: NoteSource(r.Source),
 		CreatedAt: r.CreatedAt,
 		Breadcrumbs: mapSlice(ancestors, func(a store.NoteAncestorsRow) NoteBreadcrumb {
 			return NoteBreadcrumb{Id: a.ID, Title: a.Title, Icon: a.Icon}

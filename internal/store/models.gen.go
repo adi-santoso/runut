@@ -411,6 +411,7 @@ type Note struct {
 	UpdatedAt   time.Time
 	DeletedAt   *time.Time
 	MdAppendix  string
+	Cover       []byte
 }
 
 type NoteRef struct {
@@ -546,4 +547,14 @@ type SyncRun struct {
 	Added      *int32
 	Updated    *int32
 	Error      *string
+}
+
+type Upload struct {
+	ID        string
+	Filename  string
+	Mime      string
+	SizeBytes int64
+	Width     *int32
+	Height    *int32
+	CreatedAt time.Time
 }

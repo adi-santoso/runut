@@ -23,7 +23,7 @@ func (q *Queries) DetachNoteFromTrashedParent(ctx context.Context, id int64) err
 }
 
 const getNote = `-- name: GetNote :one
-SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix,
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix, n.cover,
        EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children
 FROM notes n
 WHERE n.id = $1 AND n.deleted_at IS NULL
@@ -45,6 +45,7 @@ type GetNoteRow struct {
 	UpdatedAt   time.Time
 	DeletedAt   *time.Time
 	MdAppendix  string
+	Cover       []byte
 	HasChildren bool
 }
 
@@ -67,13 +68,14 @@ func (q *Queries) GetNote(ctx context.Context, id int64) (GetNoteRow, error) {
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.MdAppendix,
+		&i.Cover,
 		&i.HasChildren,
 	)
 	return i, err
 }
 
 const getNoteForUpdate = `-- name: GetNoteForUpdate :one
-SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix,
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix, n.cover,
        EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children
 FROM notes n
 WHERE n.id = $1 AND n.deleted_at IS NULL
@@ -96,6 +98,7 @@ type GetNoteForUpdateRow struct {
 	UpdatedAt   time.Time
 	DeletedAt   *time.Time
 	MdAppendix  string
+	Cover       []byte
 	HasChildren bool
 }
 
@@ -118,6 +121,7 @@ func (q *Queries) GetNoteForUpdate(ctx context.Context, id int64) (GetNoteForUpd
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.MdAppendix,
+		&i.Cover,
 		&i.HasChildren,
 	)
 	return i, err
@@ -625,11 +629,12 @@ UPDATE notes SET
     content_md   = coalesce($6::text, content_md),
     content_text = coalesce($7::text, content_text),
     md_appendix  = CASE WHEN $8::bool THEN $9::text ELSE md_appendix END,
-    project_id   = CASE WHEN $10::bool THEN $11::bigint ELSE project_id END,
-    source       = coalesce($12::entry_source, source),
+    cover        = CASE WHEN $10::bool THEN $11::jsonb ELSE cover END,
+    project_id   = CASE WHEN $12::bool THEN $13::bigint ELSE project_id END,
+    source       = coalesce($14::entry_source, source),
     version      = version + 1,
     updated_at   = now()
-WHERE id = $13::bigint AND version = $14::int AND deleted_at IS NULL
+WHERE id = $15::bigint AND version = $16::int AND deleted_at IS NULL
 `
 
 type UpdateNoteParams struct {
@@ -642,6 +647,8 @@ type UpdateNoteParams struct {
 	ContentText *string
 	SetAppendix bool
 	MdAppendix  *string
+	SetCover    bool
+	Cover       []byte
 	SetProject  bool
 	ProjectID   *int64
 	Source      *EntrySource
@@ -661,6 +668,8 @@ func (q *Queries) UpdateNote(ctx context.Context, arg UpdateNoteParams) (int64, 
 		arg.ContentText,
 		arg.SetAppendix,
 		arg.MdAppendix,
+		arg.SetCover,
+		arg.Cover,
 		arg.SetProject,
 		arg.ProjectID,
 		arg.Source,

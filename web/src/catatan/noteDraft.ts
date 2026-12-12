@@ -17,6 +17,7 @@ export function matchesNoteDraft(note: Note, fields: DraftChanges) {
   if (fields.project_id !== undefined && fields.project_id !== note.project_id) return false
   if (fields.content !== undefined && stableJSON(fields.content) !== stableJSON(note.content)) return false
   if (fields.merge_appendix && note.md_appendix) return false
+  if (fields.cover !== undefined && stableJSON(fields.cover) !== stableJSON(note.cover ?? null)) return false
   if (fields.content_md !== undefined && fields.content_md !== note.content_md) return false
   return true
 }

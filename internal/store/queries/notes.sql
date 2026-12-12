@@ -120,6 +120,7 @@ UPDATE notes SET
     content_md   = coalesce(sqlc.narg(content_md)::text, content_md),
     content_text = coalesce(sqlc.narg(content_text)::text, content_text),
     md_appendix  = CASE WHEN sqlc.arg(set_appendix)::bool THEN sqlc.narg(md_appendix)::text ELSE md_appendix END,
+    cover        = CASE WHEN sqlc.arg(set_cover)::bool THEN sqlc.narg(cover)::jsonb ELSE cover END,
     project_id   = CASE WHEN sqlc.arg(set_project)::bool THEN sqlc.narg(project_id)::bigint ELSE project_id END,
     source       = coalesce(sqlc.narg(source)::entry_source, source),
     version      = version + 1,

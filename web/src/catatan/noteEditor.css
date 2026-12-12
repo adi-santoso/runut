@@ -131,6 +131,103 @@
   border-radius: var(--bn-border-radius-medium);
 }
 
+.note-editor-theme .bn-editor [data-content-type='image'] {
+  margin-block: .5rem;
+}
+.note-editor-theme .bn-editor [data-content-type='image'] img {
+  max-width: 100%;
+  border-radius: 12px;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+  cursor: zoom-in;
+}
+.note-editor-theme .bn-editor [data-content-type='image'] img.note-image-loaded { opacity: 1; }
+.note-editor-theme .bn-editor [data-content-type='image'] figcaption {
+  color: rgb(var(--muted));
+  font-size: 12px;
+  text-align: center;
+}
+.note-editor-theme .bn-editor [data-content-type='file'] {
+  overflow: hidden;
+  border: 1px solid rgb(var(--line));
+  border-radius: 12px;
+  background: rgb(var(--surface) / max(.88, var(--surface-a)));
+  box-shadow: var(--shadow);
+  transition: border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.note-editor-theme .bn-editor [data-content-type='file']:hover { border-color: rgb(var(--accent) / .45); transform: translateY(-1px); }
+.note-editor-theme .bn-editor [data-content-type='file'] a { text-decoration: none; }
+
+.note-upload-progress,
+.note-upload-error {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-top: .5rem;
+  padding: .55rem .7rem;
+  border: 1px solid rgb(var(--line));
+  border-radius: 10px;
+  background: rgb(var(--surface) / max(.88, var(--surface-a)));
+  color: rgb(var(--muted));
+  font-size: 12px;
+  animation: note-editor-popover-in var(--dur-fast) var(--ease) both;
+}
+.note-upload-progress-track { position: absolute; inset-inline: .7rem; bottom: 0; height: 2px; overflow: hidden; border-radius: 999px; background: rgb(var(--accent) / .12); }
+.note-upload-progress-track > span { display: block; height: 100%; border-radius: inherit; background: rgb(var(--accent)); transition: width var(--dur-fast) linear; }
+.note-upload-error { border-color: rgb(var(--bad) / .3); color: rgb(var(--bad)); }
+
+.note-image-lightbox {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  color: rgb(var(--ink));
+  display: grid;
+  place-items: center;
+  background: rgb(var(--bg) / .88);
+  backdrop-filter: blur(12px);
+  animation: note-lightbox-backdrop var(--dur) var(--ease) both;
+  cursor: zoom-out;
+}
+.note-image-lightbox-image {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: 90vw;
+  max-height: 84vh;
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 24px 80px rgb(var(--bg) / .4);
+  animation: note-lightbox-zoom var(--dur) var(--ease) both;
+  cursor: default;
+}
+.note-image-lightbox-close {
+  position: absolute;
+  z-index: 1;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid rgb(var(--line));
+  border-radius: 999px;
+  background: rgb(var(--surface) / .8);
+  color: rgb(var(--ink));
+  cursor: pointer;
+}
+.note-image-lightbox-caption { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); color: rgb(var(--ink)); font-size: 13px; }
+@keyframes note-lightbox-backdrop { from { opacity: 0; } to { opacity: 1; } }
+@keyframes note-lightbox-zoom {
+  from { opacity: .6; transform: translate(calc(-50% + var(--note-image-from-x)), calc(-50% + var(--note-image-from-y))) scale(var(--note-image-from-sx), var(--note-image-from-sy)); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1, 1); }
+}
+
 .note-editor-theme :is(.bn-toolbar, .bn-suggestion-menu, .bn-menu-dropdown, .mantine-Menu-dropdown, .bn-panel, .bn-tooltip) {
   background-color: var(--bn-colors-menu-background);
   border: var(--bn-border);
