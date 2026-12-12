@@ -14,7 +14,9 @@ ORDER BY created_at, id;
 
 -- name: ListNoteUploadReferences :many
 -- Termasuk catatan aktif maupun di sampah; lampiran dari sampah masih harus dipertahankan.
-SELECT content_md, md_appendix, cover FROM notes;
+SELECT content_md, md_appendix, cover FROM notes
+UNION ALL
+SELECT content_md, md_appendix, cover FROM note_versions;
 
 -- name: DeleteUploads :execrows
 DELETE FROM uploads WHERE id = ANY(sqlc.arg(ids)::text[]);

@@ -425,6 +425,22 @@ type NoteRef struct {
 	RefID  int64
 }
 
+type NoteVersion struct {
+	ID          int64
+	NoteID      int64
+	Version     int32
+	Title       string
+	Icon        *string
+	Cover       []byte
+	Content     []byte
+	ContentMd   string
+	ContentText string
+	MdAppendix  string
+	CreatedAt   time.Time
+	Source      EntrySource
+	Reason      string
+}
+
 type Person struct {
 	ID          int64
 	Name        string

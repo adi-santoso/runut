@@ -925,6 +925,63 @@ paths:
         "204": { description: Dipindah ke sampah }
         default: { $ref: "#/components/responses/Problem" }
 
+  /notes/{id}/versions:
+    get:
+      operationId: listNoteVersions
+      tags: [catatan]
+      summary: Daftar versi catatan
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Versi terbaru lebih dulu
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/NoteVersionSummary" } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/{id}/versions/{versionId}:
+    get:
+      operationId: getNoteVersion
+      tags: [catatan]
+      summary: Pratinjau satu versi catatan
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: versionId, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+      responses:
+        "200":
+          description: Versi beserta isi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoteVersion" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/{id}/versions/{versionId}/restore:
+    post:
+      operationId: restoreNoteVersion
+      tags: [catatan]
+      summary: Pulihkan isi catatan dan simpan versi sebelumnya untuk dibatalkan
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: versionId, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteVersionRestore" }
+      responses:
+        "200":
+          description: Catatan yang dipulihkan beserta ID versi sebelum pemulihan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+          headers:
+            X-Undo-Version-Id:
+              required: true
+              schema: { type: integer, format: int64 }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /notes/{id}/append:
     post:
       operationId: appendNote
@@ -1816,11 +1873,47 @@ components:
         template_id: { type: integer, format: int64, minimum: 1, description: Template aktif yang akan disalin; menggantikan title/content_md bila diisi }
         source: { type: string, enum: [web, api, claude], default: api }
 
+    NoteVersionSummary:
+      type: object
+      required: [id, version, title, created_at, source, reason, size_bytes]
+      properties:
+        id: { type: integer, format: int64 }
+        version: { type: integer }
+        title: { type: string }
+        created_at: { type: string, format: date-time }
+        source: { type: string, enum: [web, api, claude, import] }
+        reason: { type: string, enum: [auto, sebelum_api, sebelum_pulih, sebelum_timpa] }
+        size_bytes: { type: integer, format: int64 }
+
+    NoteVersion:
+      allOf:
+        - { $ref: "#/components/schemas/NoteVersionSummary" }
+        - type: object
+          required: [icon, cover, content, content_md, md_appendix]
+          properties:
+            icon: { type: string, nullable: true }
+            cover:
+              allOf: [{ $ref: "#/components/schemas/NoteCover" }]
+              nullable: true
+            content:
+              type: array
+              nullable: true
+              items: { type: object, additionalProperties: true }
+            content_md: { type: string }
+            md_appendix: { type: string }
+
+    NoteVersionRestore:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+
     NotePatch:
       type: object
       properties:
         version: { type: integer, description: Versi catatan yang diubah (409 bila sudah berbeda) }
         pinned: { type: boolean, description: Set atau hapus favorit; operasi metadata ini tidak mengubah version/updated_at }
+        overwrite: { type: boolean, description: Simpan keadaan server sebelum menimpa konflik }
         merge_appendix: { type: boolean, description: Kosongkan appendix setelah isinya sudah dimasukkan ke content klien }
         title: { type: string }
         icon: { type: string, description: Emoji; string kosong menghapus ikon }

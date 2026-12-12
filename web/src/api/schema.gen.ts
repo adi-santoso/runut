@@ -742,6 +742,57 @@ export interface paths {
         patch: operations["updateNote"];
         trace?: never;
     };
+    "/notes/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar versi catatan */
+        get: operations["listNoteVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pratinjau satu versi catatan */
+        get: operations["getNoteVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}/versions/{versionId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pulihkan isi catatan dan simpan versi sebelumnya untuk dibatalkan */
+        post: operations["restoreNoteVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notes/{id}/append": {
         parameters: {
             query?: never;
@@ -1623,11 +1674,39 @@ export interface components {
              */
             source: "web" | "api" | "claude";
         };
+        NoteVersionSummary: {
+            /** Format: int64 */
+            id: number;
+            version: number;
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @enum {string} */
+            source: "web" | "api" | "claude" | "import";
+            /** @enum {string} */
+            reason: "auto" | "sebelum_api" | "sebelum_pulih" | "sebelum_timpa";
+            /** Format: int64 */
+            size_bytes: number;
+        };
+        NoteVersion: components["schemas"]["NoteVersionSummary"] & {
+            icon: string | null;
+            cover: components["schemas"]["NoteCover"] | null;
+            content: {
+                [key: string]: unknown;
+            }[] | null;
+            content_md: string;
+            md_appendix: string;
+        };
+        NoteVersionRestore: {
+            version: number;
+        };
         NotePatch: {
             /** @description Versi catatan yang diubah (409 bila sudah berbeda) */
             version?: number;
             /** @description Set atau hapus favorit; operasi metadata ini tidak mengubah version/updated_at */
             pinned?: boolean;
+            /** @description Simpan keadaan server sebelum menimpa konflik */
+            overwrite?: boolean;
             /** @description Kosongkan appendix setelah isinya sudah dimasukkan ke content klien */
             merge_appendix?: boolean;
             title?: string;
@@ -3214,6 +3293,83 @@ export interface operations {
             /** @description Catatan setelah diubah */
             200: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNoteVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versi terbaru lebih dulu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteVersionSummary"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getNoteVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versi beserta isi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteVersion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreNoteVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteVersionRestore"];
+            };
+        };
+        responses: {
+            /** @description Catatan yang dipulihkan beserta ID versi sebelum pemulihan */
+            200: {
+                headers: {
+                    "X-Undo-Version-Id": number;
                     [name: string]: unknown;
                 };
                 content: {

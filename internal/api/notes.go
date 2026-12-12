@@ -534,6 +534,9 @@ func (s *Server) AppendNote(ctx context.Context, r AppendNoteRequestObject) (App
 		if err != nil {
 			return err
 		}
+		if err := snapshotBeforeEdit(ctx, q, r.Id, true, source, false); err != nil {
+			return err
+		}
 		contentMd := appendMarkdown(current.ContentMd, b.ContentMd)
 		appendix := appendMarkdown(current.MdAppendix, b.ContentMd)
 		rows, err := q.UpdateNote(ctx, store.UpdateNoteParams{
@@ -653,6 +656,14 @@ func (s *Server) UpdateNote(ctx context.Context, r UpdateNoteRequestObject) (Upd
 					}
 					return err
 				}
+			}
+			source := store.EntrySourceApi
+			if p.Source != nil {
+				source = *p.Source
+			}
+			changed := p.SetContent || p.SetCover || p.Title != nil && *p.Title != cur.Title
+			if err := snapshotBeforeEdit(ctx, q, r.Id, changed, source, b.Overwrite != nil && *b.Overwrite); err != nil {
+				return err
 			}
 			n, err := q.UpdateNote(ctx, p)
 			if err != nil {

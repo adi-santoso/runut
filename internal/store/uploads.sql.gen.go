@@ -43,6 +43,8 @@ func (q *Queries) GetUpload(ctx context.Context, id string) (Upload, error) {
 
 const listNoteUploadReferences = `-- name: ListNoteUploadReferences :many
 SELECT content_md, md_appendix, cover FROM notes
+UNION ALL
+SELECT content_md, md_appendix, cover FROM note_versions
 `
 
 type ListNoteUploadReferencesRow struct {

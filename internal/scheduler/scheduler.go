@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"catatanku/internal/backup"
+	"catatanku/internal/notes"
 	"catatanku/internal/prqueue"
 	"catatanku/internal/prsync"
 	"catatanku/internal/reminder"
@@ -66,6 +67,9 @@ func (s *Scheduler) tick(ctx context.Context) {
 				slog.Error("backup harian gagal", "err", err)
 			} else {
 				slog.Info("backup harian dibuat", "file", f.Name)
+				if err := s.pruneNoteVersions(ctx, now); err != nil {
+					slog.Error("membersihkan versi catatan gagal", "err", err)
+				}
 				if n, _ := s.Backups.Prune(now); n > 0 {
 					slog.Info("backup lama dihapus", "jumlah", n)
 				}
@@ -151,4 +155,22 @@ func (s *Scheduler) remind(ctx context.Context, now, today time.Time) {
 	} else {
 		slog.Info("pengingat sore dikirim")
 	}
+}
+
+func (s *Scheduler) pruneNoteVersions(ctx context.Context, now time.Time) error {
+	q := store.New(s.Sync.Pool)
+	rows, err := q.NoteVersionsForRetention(ctx)
+	if err != nil {
+		return err
+	}
+	ordered := make([]notes.SnapshotDate, len(rows))
+	for i, row := range rows {
+		ordered[i] = notes.SnapshotDate{ID: row.ID, NoteID: row.NoteID, CreatedAt: row.CreatedAt}
+	}
+	ids := notes.ExpiredVersions(ordered, now, s.Loc)
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err = q.DeleteNoteVersions(ctx, ids)
+	return err
 }
