@@ -114,3 +114,17 @@ curl -fsS -X PATCH "$B/notes/42" -H 'content-type: application/json' \
 ```
 
 Tentukan `parent_id` saat membuat subhalaman. Saat mengubah halaman, ambil `version` dari GET. Bila PATCH mengembalikan 409, baca ulang isi dan versinya sebelum menyesuaikan perubahan. PATCH dengan `content_md` mengganti seluruh isi dan format blok kaya dapat hilang.
+
+Untuk menambah notulen, ringkasan, atau tindak lanjut, gunakan `append` agar format blok lama tetap utuh.
+
+```bash
+curl -fsS -X POST "$B/notes/42/append" -H 'content-type: application/json' \
+  -d '{"content_md":"### Tindak lanjut\n\n- [ ] Konfirmasi rancangan dengan [@Tim](catatanku://project/17).","source":"claude"}'
+```
+
+Rujukan memakai `[@Label](catatanku://jenis/id)` dengan jenis `project`, `person`, `pull_request`, `activity`, `decision`, atau `note`. Ambil ID project dan orang dari `/meta` dan ID PR dari `/pull-requests`. Untuk membuat notulen di bawah halaman lain, cari ID induk lewat `/notes`, lalu buat catatan dengan `parent_id`, judul, dan isi Markdown.
+
+```bash
+curl -fsS -X POST "$B/notes" -H 'content-type: application/json' \
+  -d '{"parent_id":42,"title":"Notulen meeting","content_md":"## Agenda\n\n## Keputusan","source":"claude"}'
+```

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronRight, Ellipsis, FileText, FolderUp, PanelLeftClose, Pencil, Plus, Trash2 } from 'lucide-react'
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
@@ -27,6 +27,8 @@ function initialExpansion(): Set<number> {
 type Props = {
   tree: Note[]
   activeId?: number
+  projectId: number | null
+  filter: ReactNode
   onOpen: (id: number) => void
   onCreate: (parentId?: number) => void
   onRename: (id: number, title: string) => void
@@ -37,7 +39,7 @@ type Props = {
   loading: boolean
 }
 
-export function NoteTree({ tree, activeId, onOpen, onCreate, onRename, onMove, onDelete, onHide, creating, loading }: Props) {
+export function NoteTree({ tree, activeId, projectId, filter, onOpen, onCreate, onRename, onMove, onDelete, onHide, creating, loading }: Props) {
   const [expanded, setExpanded] = useState(initialExpansion)
   const [focusedId, setFocusedId] = useState<number>()
   const [renaming, setRenaming] = useState<number>()
@@ -247,6 +249,7 @@ export function NoteTree({ tree, activeId, onOpen, onCreate, onRename, onMove, o
             expanded={isOpen}
             last={index === siblings.length - 1}
             active={note.id === activeId}
+            muted={projectId !== null && note.project_id !== projectId}
             tabStop={note.id === tabStop}
             editing={renaming === note.id}
             menuOpen={menu?.id === note.id}
@@ -290,6 +293,7 @@ export function NoteTree({ tree, activeId, onOpen, onCreate, onRename, onMove, o
           <PanelLeftClose className="size-4" />
         </Button>
       </div>
+      <div className="px-3 pb-2 [&>select]:w-full">{filter}</div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
         {loading ? (
           <div aria-label="Memuat daftar catatan" className="space-y-2 p-2">
@@ -361,6 +365,7 @@ type RowProps = {
   active: boolean
   tabStop: boolean
   editing: boolean
+  muted: boolean
   menuOpen: boolean
   onToggle: () => void
   onFocus: () => void
@@ -378,7 +383,7 @@ type RowProps = {
 
 function TreeRow(props: RowProps) {
   const {
-    note, depth, expanded, hasChildren, active, tabStop, editing, menuOpen, children, onToggle, onFocus,
+    note, depth, expanded, hasChildren, active, muted, tabStop, editing, menuOpen, children, onToggle, onFocus,
     onOpen, onMenu, onCreate, onEdit, onEditEnd, onKey,
   } = props
   const row = useRef<HTMLDivElement>(null)
@@ -456,7 +461,7 @@ function TreeRow(props: RowProps) {
         style={{ paddingInlineStart: pad }}>
         {depth > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 border-l border-line/70" style={{ left: pad - 4 }} />}
         <div
-          className={`relative flex h-8 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-sm ${active ? 'bg-accent/10 font-medium text-accent' : 'text-muted hover:bg-sunken hover:text-ink'} ${instruction?.type === 'make-child' ? 'ring-1 ring-inset ring-accent bg-accent/15' : ''}`}
+          className={`relative flex h-8 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-sm ${active ? 'bg-accent/10 font-medium text-accent' : 'text-muted hover:bg-sunken hover:text-ink'} ${muted ? 'opacity-60 hover:opacity-100' : ''} ${instruction?.type === 'make-child' ? 'ring-1 ring-inset ring-accent bg-accent/15' : ''}`}
           onClick={onOpen}
           onDoubleClick={(event) => { if (!(event.target instanceof Element && event.target.closest('button, input'))) onEdit() }}
           title={title}

@@ -17,7 +17,7 @@ export const MentionIcon = ({ kind, className = 'h-3.5 w-3.5' }: { kind: Mention
   return <Icon className={className} aria-hidden="true" />
 }
 
-function MentionContent({ kind, id, label }: { kind: MentionKind; id: number; label: string }) {
+function MentionContent({ kind, id, label, status = '' }: { kind: MentionKind; id: number; label: string; status?: string }) {
   const navigate = useNavigate()
   const capture = useCapture()
   const tree = useNoteTree()
@@ -57,6 +57,7 @@ function MentionContent({ kind, id, label }: { kind: MentionKind; id: number; la
   return <span className="note-mention-wrap" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
     <button type="button" title={deleted ? 'Tidak ditemukan' : undefined} className={`note-mention note-mention-${kind}${deleted ? ' note-mention-missing' : ''}`} data-kind={kind} data-id={id} onClick={() => void open().catch(() => setUnavailable(true))}>
       <MentionIcon kind={kind} /> <span>{linkedNote ? noteTitle(linkedNote) : label}</span>
+      {kind === 'activity' && status && <span className="note-mention-status">{status === 'done' ? 'selesai' : 'todo'}</span>}
     </button>
     {showPreview && <span role="tooltip" className="note-mention-preview card">
       <strong className="flex items-center gap-2 text-sm"><MentionIcon kind={kind} />{label}</strong>
@@ -67,12 +68,12 @@ function MentionContent({ kind, id, label }: { kind: MentionKind; id: number; la
 
 export const MentionInline = createReactSpec({
   type: 'mention',
-  propSchema: { kind: { default: 'note' }, id: { default: 0 }, label: { default: '' } },
+  propSchema: { kind: { default: 'note' }, id: { default: 0 }, label: { default: '' }, status: { default: '' } },
   content: 'none',
 }, {
   render: ({ inlineContent }) => {
     const kind = inlineContent.props.kind as MentionKind
-    return <span contentEditable={false}><MentionContent kind={kind} id={inlineContent.props.id} label={inlineContent.props.label} /></span>
+    return <span contentEditable={false}><MentionContent kind={kind} id={inlineContent.props.id} label={inlineContent.props.label} status={inlineContent.props.status} /></span>
   },
   toExternalHTML: ({ inlineContent }) => <a href={`catatanku://${inlineContent.props.kind}/${inlineContent.props.id}`}>@{inlineContent.props.label}</a>,
   parse: (node) => {

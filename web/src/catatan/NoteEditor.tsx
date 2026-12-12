@@ -1,12 +1,13 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { filterSuggestionItems, type PartialBlock } from '@blocknote/core'
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import type { PartialBlock } from '@blocknote/core'
 import { BlockNoteView } from '@blocknote/mantine'
-import { getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from '@blocknote/react'
+import { SuggestionMenuController, useCreateBlockNote } from '@blocknote/react'
 import { useNavigate } from 'react-router'
 import { useCreateNote, type Note } from './hooks'
 import type { NoteChanges } from './noteSave'
-import { noteEditorId, noteSlashTitles } from './noteEditorId'
+import { noteEditorId } from './noteEditorId'
 import { MentionIcon, fetchMentionSuggestions, noteMentionSchema, type MentionSuggestion } from './NoteMention'
+import { NoteTodo } from './NoteTodo'
 import '@blocknote/mantine/style.css'
 import './noteEditor.css'
 
@@ -30,13 +31,15 @@ function useEditorTheme() {
 
 type Props = {
   note: Note
+  projectId?: number | null
+  noteTitle?: string
   onChange: (serialize: () => NoteChanges) => void
   onReturnToTitle: () => void
   editorRef: RefObject<{ focus: () => void } | null>
 }
 type NoteBlock = PartialBlock<typeof noteMentionSchema.blockSchema, typeof noteMentionSchema.inlineContentSchema, typeof noteMentionSchema.styleSchema>
 
-function NoteEditor({ note, onChange, onReturnToTitle, editorRef }: Props) {
+function NoteEditor({ note, projectId = note.project_id, noteTitle = note.title, onChange, onReturnToTitle, editorRef }: Props) {
   const theme = useEditorTheme()
   const navigate = useNavigate()
   const { mutateAsync: createNote } = useCreateNote()
@@ -48,19 +51,64 @@ function NoteEditor({ note, onChange, onReturnToTitle, editorRef }: Props) {
     dropCursor: { color: 'rgb(var(--accent))' },
   })
   const initialized = useRef(false)
+  const mergeAppendix = useRef(false)
+  const [appendixNotice, setAppendixNotice] = useState(false)
+  const serialize = useCallback(() => {
+    const content = editor.document
+    const document = editor.prosemirrorState.doc
+    return {
+      content,
+      content_md: markdownWithMentions(editor, content),
+      content_text: document.textBetween(0, document.content.size, '\n', (node) =>
+        node.type.name === 'mention' ? String(node.attrs.label || '') : node.type.spec.leafText?.(node) ?? ''),
+      ...(mergeAppendix.current ? { merge_appendix: true } : {}),
+    }
+  }, [editor])
 
   useLayoutEffect(() => {
     if (initialized.current) return
-    initialized.current = true
-    if (note.content?.length || !note.content_md.trim()) return
-    let blocks: NoteBlock[]
-    try {
-      blocks = restoreMentionLinks(editor.tryParseMarkdownToBlocks(note.content_md)) as NoteBlock[]
-    } catch {
-      blocks = [{ type: 'paragraph', content: note.content_md }]
+    const hasBlocks = Boolean(note.content?.length)
+    const pendingAppendix = note.md_appendix?.trim()
+    const initialMarkdown = hasBlocks ? note.md_appendix : note.content_md
+    const parse = (markdown: string): NoteBlock[] => {
+      try {
+        return restoreMentionLinks(editor.tryParseMarkdownToBlocks(markdown)) as NoteBlock[]
+      } catch {
+        return [{ type: 'paragraph', content: markdown }]
+      }
     }
-    if (blocks.length) editor.replaceBlocks(editor.document, blocks)
-  }, [editor, note])
+    let highlighted: string[] = []
+    if (initialMarkdown?.trim()) {
+      const blocks = parse(initialMarkdown)
+      const last = editor.document.at(-1)
+      if (blocks.length && last) {
+        const inserted = hasBlocks
+          ? editor.insertBlocks(blocks, last, 'after')
+          : editor.replaceBlocks(editor.document, blocks).insertedBlocks
+        if (pendingAppendix) {
+          const count = hasBlocks ? inserted.length : parse(note.md_appendix).length
+          highlighted = inserted.slice(-count).map((block) => block.id)
+        }
+      }
+    }
+    initialized.current = true
+    if (pendingAppendix) {
+      mergeAppendix.current = true
+      onChange(serialize)
+      setAppendixNotice(true)
+      requestAnimationFrame(() => {
+        for (const id of highlighted) {
+          editor.domElement?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.classList.add('note-appendix-highlight')
+        }
+      })
+    }
+  }, [editor, note, onChange, serialize])
+
+  useEffect(() => {
+    if (!appendixNotice) return
+    const timer = window.setTimeout(() => setAppendixNotice(false), 1500)
+    return () => window.clearTimeout(timer)
+  }, [appendixNotice])
 
   useImperativeHandle(editorRef, () => ({
     focus() {
@@ -70,9 +118,6 @@ function NoteEditor({ note, onChange, onReturnToTitle, editorRef }: Props) {
     },
   }), [editor])
 
-  const items = useMemo(() => getDefaultReactSlashMenuItems(editor).filter((item) => noteSlashTitles.has(item.title)), [editor])
-  const getItems = useCallback(async (query: string) => filterSuggestionItems(items, query), [items])
-
   const suggestionRequest = useRef(0)
   const toMentionItem = (suggestion: MentionSuggestion) => ({
     title: suggestion.label,
@@ -80,7 +125,7 @@ function NoteEditor({ note, onChange, onReturnToTitle, editorRef }: Props) {
     icon: <MentionIcon kind={suggestion.kind} />,
     group: suggestion.kind.replace('_', ' '),
     onItemClick: () => {
-      editor.insertInlineContent([{ type: 'mention', props: { kind: suggestion.kind, id: suggestion.id, label: suggestion.label } }])
+        editor.insertInlineContent([{ type: 'mention', props: { kind: suggestion.kind, id: suggestion.id, label: suggestion.label, status: '' } }])
     },
   })
   const queryItems = useCallback(async (query: string, onlyNotes = false) => {
@@ -97,7 +142,7 @@ function NoteEditor({ note, onChange, onReturnToTitle, editorRef }: Props) {
       onItemClick: async () => {
         const created = await createNote({ parent_id: note.id, title: query.trim(), source: 'web' }).catch(() => null)
         if (!created) return
-        editor.insertInlineContent([{ type: 'mention', props: { kind: 'note', id: created.id, label: created.title || 'Tanpa judul' } }])
+        editor.insertInlineContent([{ type: 'mention', props: { kind: 'note', id: created.id, label: created.title || 'Tanpa judul', status: '' } }])
         navigate(`/catatan/${created.id}`)
       },
     })
@@ -107,17 +152,8 @@ function NoteEditor({ note, onChange, onReturnToTitle, editorRef }: Props) {
   const getPageItems = useCallback((query: string) => queryItems(query, true), [queryItems])
 
   const changed = useCallback(() => {
-    if (!initialized.current) return
-    onChange(() => {
-      const content = editor.document
-      const document = editor.prosemirrorState.doc
-      return {
-        content,
-        content_md: markdownWithMentions(editor, content),
-        content_text: document.textBetween(0, document.content.size, '\n'),
-      }
-    })
-  }, [editor, onChange])
+    if (initialized.current) onChange(serialize)
+  }, [onChange, serialize])
 
   function onBackspace(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Backspace' || event.nativeEvent.isComposing || !(event.target instanceof HTMLElement)
@@ -132,12 +168,17 @@ function NoteEditor({ note, onChange, onReturnToTitle, editorRef }: Props) {
   }
 
   return (
-    <BlockNoteView editor={editor} theme={theme} className="note-editor-theme" data-note-editor
-      slashMenu={false} onChange={changed} onKeyDownCapture={onBackspace}>
-      <SuggestionMenuController triggerCharacter="/" getItems={getItems} />
+    <>
+      {appendixNotice && <p className="animate-fade absolute -top-4 text-xs text-muted" role="status">
+        {note.source === 'claude' ? 'Isi ditambahkan oleh Claude' : 'Isi tambahan digabung'}
+      </p>}
+      <BlockNoteView editor={editor} theme={theme} className="note-editor-theme" data-note-editor
+      slashMenu={false} sideMenu={false} formattingToolbar={false} onChange={changed} onKeyDownCapture={onBackspace}>
+      <NoteTodo editor={editor} callbacks={{ noteId: note.id, noteTitle, projectId, onError: () => undefined }} />
       <SuggestionMenuController triggerCharacter="@" getItems={getMentionItems} />
       <SuggestionMenuController triggerCharacter="[[" getItems={getPageItems} />
-    </BlockNoteView>
+      </BlockNoteView>
+    </>
   )
 }
 

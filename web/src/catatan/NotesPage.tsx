@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { PanelLeftOpen } from 'lucide-react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import type { Schemas } from '@/api/client'
 import { Button, Dialog, ErrorText } from '@/components/ui'
+import { ProjectFilter } from '@/period'
+import { notesForProject } from './NoteProject'
 import NoteDetail from './NoteDetail'
 import NotesHome from './NotesHome'
 import { NoteToast } from './NoteToast'
@@ -14,6 +16,15 @@ import './notes-layout.css'
 
 const desktop = '(min-width: 64rem)'
 const storageKey = 'catatanku.notes.panel'
+const projectStorageKey = 'catatanku.notes.project'
+
+function preferredProject() {
+  try {
+    return localStorage.getItem(projectStorageKey) ?? 'all'
+  } catch {
+    return 'all'
+  }
+}
 const panelMin = 200
 const panelMax = 400
 const clampWidth = (value: number) => Math.min(panelMax, Math.max(panelMin, value))
@@ -39,10 +50,15 @@ export default function NotesPage() {
   const activeId = param && /^\d+$/.test(param) && Number.isSafeInteger(Number(param)) && Number(param) > 0 ? Number(param) : undefined
   const navigate = useNavigate()
   const location = useLocation()
+  const [params, setParams] = useSearchParams()
+  const [storedProject, setStoredProject] = useState(preferredProject)
+  const rawProject = params.get('project') ?? storedProject
+  const projectId = /^\d+$/.test(rawProject) && Number.isSafeInteger(Number(rawProject)) && Number(rawProject) > 0 ? Number(rawProject) : null
   const client = useQueryClient()
   const list = useNoteTree()
   const { create, move, remove, restore } = useNoteActions()
   const tree = list.data ?? []
+  const filteredTree = useMemo(() => notesForProject(tree, projectId), [tree, projectId])
   const [focusTitle, setFocusTitle] = useState<number>()
   const [preferences, setPreferences] = useState(readPreferences)
   const [narrow, setNarrow] = useState(() => !matchMedia(desktop).matches)
@@ -75,6 +91,22 @@ export default function NotesPage() {
   useEffect(() => {
     if (narrow && drawerOpen) panel.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus()
   }, [drawerOpen, narrow])
+
+  useEffect(() => {
+    if (params.has('project')) {
+      const value = projectId === null ? 'all' : String(projectId)
+      setStoredProject(value)
+      try { localStorage.setItem(projectStorageKey, value) } catch { /* Pengaturan bersifat opsional. */ }
+    }
+  }, [params, projectId])
+
+  function setProject(value: string | null) {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous)
+      next.set('project', value ?? 'all')
+      return next
+    })
+  }
 
   function setWidth(width: number) {
     setPreferences((current) => ({ ...current, width: clampWidth(width) }))
@@ -133,7 +165,7 @@ export default function NotesPage() {
 
   function open(id: number, focus = false) {
     setFocusTitle(focus ? id : undefined)
-    navigate(`/catatan/${id}`)
+    navigate({ pathname: `/catatan/${id}`, search: location.search })
     if (narrow && drawerOpen) {
       setDrawerOpen(false)
       if (!focus) requestAnimationFrame(() => content.current?.focus())
@@ -205,7 +237,9 @@ export default function NotesPage() {
             className="notes-panel z-40 h-full border-r border-line lg:z-auto"
           >
             <NoteTree
-              tree={tree}
+              tree={filteredTree}
+              projectId={projectId}
+              filter={<ProjectFilter value={projectId === null ? null : String(projectId)} onChange={setProject} />}
               activeId={activeId}
               onOpen={open}
               onCreate={(parentId) => void createPage(parentId)}
@@ -263,7 +297,7 @@ export default function NotesPage() {
             </div>
           )}
           {param === undefined ? (
-            <NotesHome tree={tree} loading={list.isPending} onCreate={() => { if (!create.isPending) void createPage() }} />
+            <NotesHome tree={tree} projectId={projectId} loading={list.isPending} onCreate={() => { if (!create.isPending) void createPage() }} />
           ) : activeId === undefined ? (
             <div className="mx-auto max-w-[760px] space-y-4 px-5 py-8">
               <p className="text-sm text-muted">Catatan tidak ditemukan.</p>

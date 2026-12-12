@@ -4,10 +4,10 @@ import { Button } from '@/components/ui'
 import { ago } from '@/lib'
 import { notePath, noteTitle, type NoteSummary } from './hooks'
 
-export default function NotesHome({ tree, loading, onCreate }: {
-  tree: NoteSummary[]; loading: boolean; onCreate: () => void
+export default function NotesHome({ tree, projectId, loading, onCreate }: {
+  tree: NoteSummary[]; projectId: number | null; loading: boolean; onCreate: () => void
 }) {
-  const latest = [...tree].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 12)
+  const latest = tree.filter((note) => projectId === null || note.project_id === projectId).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 12)
   const byId = new Map(tree.map((item) => [item.id, item]))
   return (
     <section className="mx-auto max-w-4xl space-y-7 px-5 py-10 sm:px-9 sm:py-14">
@@ -49,7 +49,7 @@ export default function NotesHome({ tree, loading, onCreate }: {
         <div className="card grid min-h-48 place-items-center p-7 text-center">
           <div className="space-y-3">
             <NotebookPen className="mx-auto h-8 w-8 text-accent" />
-            <h2 className="font-semibold">Mulai dari catatan pertama</h2>
+            <h2 className="font-semibold">{projectId === null ? 'Mulai dari catatan pertama' : 'Belum ada catatan untuk project ini'}</h2>
             <Button variant="secondary" onClick={onCreate}><Plus className="h-4 w-4" />Buat catatan</Button>
           </div>
         </div>

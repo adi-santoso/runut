@@ -117,7 +117,7 @@ Konvensi: `id bigint identity`, `created_at`/`updated_at timestamptz`, `deleted_
 ### Catatan
 | Tabel | Kolom | Catatan |
 |---|---|---|
-| `notes` | parent_id? (NULL = akar; `parent_id <> id`), position (double, nilai tengah antar saudara), title (boleh kosong), icon? (emoji), content? (jsonb blok editor; NULL bila isi hanya dari Markdown), content_md, content_text (teks polos untuk pencarian), project_id?, version (optimistic concurrency), source, created_at, updated_at, deleted_at | halaman bersarang gaya Notion (§6.7). Indeks `(parent_id, position)` dan `updated_at DESC`, keduanya `WHERE deleted_at IS NULL` |
+| `notes` | parent_id? (NULL = akar; `parent_id <> id`), position (double, nilai tengah antar saudara), title (boleh kosong), icon? (emoji), content? (jsonb blok editor; NULL bila isi hanya dari Markdown), content_md, content_text (teks polos untuk pencarian), md_appendix (tambahan API yang belum masuk ke blok), project_id?, version (optimistic concurrency), source, created_at, updated_at, deleted_at | halaman bersarang gaya Notion (§6.7). Indeks `(parent_id, position)` dan `updated_at DESC`, keduanya `WHERE deleted_at IS NULL` |
 
 Baris "Review PR (n PR) di project" **tidak disimpan** — dihitung dari `pull_requests` per (tanggal, project), sehingga tidak bisa tidak sinkron.
 
@@ -131,7 +131,7 @@ Format error: `application/problem+json`. List memakai `?page&per_page`, filter 
 | Kegiatan | `GET/POST /activities` · `GET/PATCH/DELETE /activities/{id}` · `POST /activities/{id}/restore` · `POST /activities/{id}/duplicate` |
 | Catat cepat | `POST /quick/parse` (teks → usulan field, untuk preview) · `POST /quick` (parse + simpan) |
 | Todo | `GET /activities?status=open` · `POST /activities/{id}/complete` · `POST /activities/{id}/progress` · `PUT/DELETE /activities/{id}/progress/{progressId}` |
-| Catatan | `GET/POST /notes` · `GET/PATCH/DELETE /notes/{id}` · `POST /notes/{id}/move` · `POST /notes/{id}/restore` (§6.7) |
+| Catatan | `GET/POST /notes` · `GET/PATCH/DELETE /notes/{id}` · `POST /notes/{id}/append` · `POST /notes/{id}/move` · `POST /notes/{id}/restore` (§6.7) |
 | Keputusan | `GET/POST /decisions` · `GET/PATCH/DELETE /decisions/{id}` · `POST /decisions/{id}/restore` |
 | PR | `GET /pull-requests` (filter project/hasil/author/min_round/q, + total) · `GET /pull-requests/{id}` (+ review, commit) · `PATCH /pull-requests/{id}` (catatan, durasi, project) |
 | Sync | `POST /sync/github` `{since?, until?}` · `GET /sync/runs` |
@@ -212,6 +212,10 @@ Halaman bersarang (pohon `parent_id`) dengan isi editor blok. Semua lewat API `t
 - Web mengirim `content` + `content_md` + `content_text` sekaligus (ketiganya wajib bersama; kurang satu → 400). `content_text` tanpa `content` ditolak.
 - API/Claude cukup mengirim `content_md`: server mengosongkan `content` (NULL) dan membuat `content_text` lewat `notes.MarkdownToText` (buang `#`, penanda daftar/checkbox, `**`/`_`/backtick, `[teks](url)` → `teks`, gambar dihapus, isi blok kode dipertahankan).
 - Judul di-`TrimSpace`, boleh kosong. `icon: ""` menghapus ikon; di PATCH, `project_id: null` mengosongkan project sedangkan field yang tidak dikirim tidak diubah (tipe `NullableInt64`).
+
+**Lampiran Markdown.** Kolom `md_appendix` menyimpan tambahan lewat `POST /notes/{id}/append`; endpoint itu mengunci baris, menambah teks ke akhir `content_md` dan `md_appendix`, menghitung ulang `content_text`, menyinkronkan `note_refs`, lalu menaikkan versi. Blok JSON yang sudah ada tidak berubah. Selama appendix berisi teks, setiap PATCH isi tanpa `merge_appendix: true` menyimpan isi klien diikuti appendix dan menghitung ulang teks pencarian. PATCH dengan `merge_appendix: true` harus membawa blok, Markdown, dan teks klien; di dalam transaksi versi dicek dan appendix dikosongkan bersama pembaruan isi. Konflik 409 tidak mengubah appendix.
+
+**Project catatan.** `GET /notes?project_id=<id>` hanya menampilkan catatan yang terkait project tersebut serta leluhur yang diperlukan untuk jalur pohon. Saat membuat subhalaman, project diwarisi dari induknya.
 
 **Versi.** `PATCH` wajib membawa `version` yang sama dengan versi tersimpan, kalau tidak → **409** (`Catatan sudah berubah`, detail menyebut versi sekarang). UPDATE-nya sendiri bersyarat `WHERE version = $n`, jadi atomik. Perubahan PATCH berisi field isi menaikkan `version` 1 dan `updated_at = now()`; `move` **tidak** (versi hanya menjaga isi & judul, supaya editor yang terbuka tidak mendapat 409 palsu setelah halamannya dipindah); PATCH tanpa field isi apa pun mengembalikan catatan apa adanya tanpa naik versi. Hapus/pulihkan tidak mengubah versi.
 

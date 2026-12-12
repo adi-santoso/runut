@@ -5,7 +5,7 @@ import { cacheNote, getNote, NoteRequestError, noteTreeKey, patchNote, updateTre
 export type NoteChanges = Omit<NotePatch, 'version' | 'source'>
 type SavePhase = 'idle' | 'saving' | 'saved' | 'failed' | 'conflict'
 type Draft = { version: number; fields: NoteChanges }
-type SaveSnapshot = { phase: SavePhase; title: string; icon: string | null; reloaded?: Note }
+type SaveSnapshot = { phase: SavePhase; title: string; icon: string | null; project_id: number | null; reloaded?: Note }
 
 class NoteSave {
   private pending: NoteChanges = {}
@@ -13,6 +13,7 @@ class NoteSave {
   private sending: NoteChanges = {}
   private timer?: number
   private recovering = false
+  private keepRemoteAppendix = false
   private request?: Promise<void>
   private attempts = 0
   private active = false
@@ -22,7 +23,7 @@ class NoteSave {
 
   constructor(private client: QueryClient, note: Note) {
     this.latest = note
-    this.snapshot = { phase: 'idle', title: note.title, icon: note.icon }
+    this.snapshot = { phase: 'idle', title: note.title, icon: note.icon, project_id: note.project_id }
     try {
       const stored = sessionStorage.getItem(this.draftKey)
       if (stored) {
@@ -32,6 +33,7 @@ class NoteSave {
         this.snapshot = {
           title: fields.title ?? note.title,
           icon: fields.icon === undefined ? note.icon : fields.icon || null,
+          project_id: fields.project_id === undefined ? note.project_id : fields.project_id,
           phase: version === note.version ? 'saving' : 'conflict',
         }
       }
@@ -56,7 +58,12 @@ class NoteSave {
     try {
       const fields = this.fields()
       if (fields.content) {
-        return { ...this.latest, content: fields.content, content_md: fields.content_md ?? '' }
+        return {
+          ...this.latest,
+          content: fields.content,
+          content_md: fields.content_md ?? '',
+          md_appendix: fields.merge_appendix ? '' : this.latest.md_appendix,
+        }
       }
     } catch {
       // Bila serialisasi belum tersedia, gunakan versi terakhir yang sudah disimpan.
@@ -121,7 +128,8 @@ class NoteSave {
       const view: Partial<SaveSnapshot> = {}
       if (changes.title !== undefined) view.title = changes.title
       if (changes.icon !== undefined) view.icon = changes.icon || null
-      if ('title' in view || 'icon' in view) {
+      if (changes.project_id !== undefined) view.project_id = changes.project_id
+      if (Object.keys(view).length) {
         this.publish(view)
         updateTreeNote(this.client, this.id, view)
       }
@@ -142,6 +150,7 @@ class NoteSave {
     let fields: NoteChanges
     try {
       fields = { ...this.makeContent?.(), ...this.pending }
+      if (!this.latest.md_appendix || this.keepRemoteAppendix) delete fields.merge_appendix
     } catch {
       this.publish({ phase: 'failed' })
       return Promise.resolve()
@@ -160,6 +169,7 @@ class NoteSave {
         const view = {
           title: this.pending.title ?? note.title,
           icon: this.pending.icon === undefined ? note.icon : this.pending.icon || null,
+          project_id: this.pending.project_id === undefined ? note.project_id : this.pending.project_id,
         }
         updateTreeNote(this.client, this.id, view)
         this.publish({ ...view, phase: this.makeContent || Object.keys(this.pending).length ? 'saving' : 'saved' })
@@ -195,6 +205,7 @@ class NoteSave {
 
   resolve = async (overwrite: boolean) => {
     const latest = await getNote(this.id)
+    this.keepRemoteAppendix = overwrite && this.latest.md_appendix !== latest.md_appendix
     this.latest = latest
     if (overwrite) {
       this.publish({ phase: 'saving' })
@@ -204,7 +215,7 @@ class NoteSave {
       this.makeContent = undefined
       this.storeDraft()
       cacheNote(this.client, latest)
-      this.publish({ phase: 'idle', title: latest.title, icon: latest.icon, reloaded: latest })
+      this.publish({ phase: 'idle', title: latest.title, icon: latest.icon, project_id: latest.project_id, reloaded: latest })
     }
   }
 }
