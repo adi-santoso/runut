@@ -1,3 +1,4 @@
+import { RelatedNotes } from './RelatedNotes'
 import { useEffect, useState } from 'react'
 import { ExternalLink, GitCommitHorizontal, GitMerge } from 'lucide-react'
 import { useMeta, usePrDetail, useUpdatePr } from '@/api/hooks'
@@ -138,6 +139,7 @@ export function PrDetail({ id, onClose }: { id: number | null; onClose: () => vo
               </select>
             </Field>
           </section>
+          {id !== null && <RelatedNotes kind="pull_request" id={d.id} onOpen={onClose} />}
           <ErrorText error={update.error} />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>Tutup</Button>

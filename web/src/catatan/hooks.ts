@@ -65,9 +65,13 @@ export function updateTreeNote(client: QueryClient, id: number, fields: Partial<
 }
 
 export function cacheNote(client: QueryClient, note: Note) {
+  const previous = client.getQueryData<Note>(noteKey(note.id))
+  const refsChanged = previous?.content_md !== note.content_md &&
+    (previous?.content_md.includes('catatanku://') || note.content_md.includes('catatanku://'))
   client.setQueryData(noteKey(note.id), note)
   const { id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet } = note
   updateTreeNote(client, id, { parent_id, position, title, icon, project_id, updated_at, has_children, snippet })
+  if (refsChanged) void client.invalidateQueries({ queryKey: ['note-backlinks'] })
 }
 
 function withChildren(items: NoteSummary[]) {
@@ -154,7 +158,7 @@ export function useNoteActions() {
       try {
         await unwrap(api.DELETE('/notes/{id}', { params: { path: { id } } }))
         for (const child of branch) client.removeQueries({ queryKey: noteKey(child) })
-        await client.invalidateQueries({ queryKey: trashKey })
+        await Promise.all([client.invalidateQueries({ queryKey: trashKey }), client.invalidateQueries({ queryKey: ['note-backlinks'] })])
       } catch (error) {
         if (before) client.setQueryData(noteTreeKey, before)
         throw error
@@ -167,7 +171,7 @@ export function useNoteActions() {
       await client.cancelQueries({ queryKey: noteTreeKey })
       const note = await unwrap(api.POST('/notes/{id}/restore', { params: { path: { id } } }))
       cacheNote(client, note)
-      await Promise.all([syncTree(), client.invalidateQueries({ queryKey: trashKey })])
+      await Promise.all([syncTree(), client.invalidateQueries({ queryKey: trashKey }), client.invalidateQueries({ queryKey: ['note-backlinks'] })])
       return note
     },
   })

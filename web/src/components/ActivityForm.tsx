@@ -1,3 +1,4 @@
+import { RelatedNotes } from './RelatedNotes'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { ProgressEditor } from './ProgressEditor'
@@ -153,6 +154,7 @@ export function ActivityForm({
         {editing && <ProgressEditor activity={editing} onUpdated={(a) => f.status === 'todo' && set('status', a.status)} />}
         <PeoplePicker value={f.person_ids} onChange={(v) => set('person_ids', v)} />
         <LinksEditor value={f.links} onChange={(v) => set('links', v)} />
+        {open && editing && <RelatedNotes kind="activity" id={editing.id} onOpen={onClose} />}
         <ErrorText error={save.error} />
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" onClick={onClose}>Batal</Button>

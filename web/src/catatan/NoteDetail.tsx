@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ChevronRight, SmilePlus } from 'lucide-react'
 import { EmojiPicker } from 'frimousse'
+import { RelatedNotes } from '@/components/RelatedNotes'
 import { Button, ErrorText } from '@/components/ui'
 import { noteTitle, useNote, type Note, type NoteSummary } from './hooks'
 import { useNoteSave } from './noteSave'
@@ -246,6 +247,7 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
             />
           </Suspense>
         </div>
+        <RelatedNotes kind="note" id={note.id} initial={note.backlinks} />
       </article>
     </>
   )

@@ -162,6 +162,57 @@
   border-color: rgb(var(--accent));
 }
 
+.note-editor-theme .note-mention-wrap {
+  position: relative;
+  display: inline;
+  white-space: nowrap;
+}
+
+.note-editor-theme .note-mention {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  max-width: 100%;
+  vertical-align: baseline;
+  border: 0;
+  border-radius: 999px;
+  padding: .08rem .42rem;
+  color: rgb(var(--accent));
+  background: rgb(var(--accent) / .1);
+  font: inherit;
+  font-size: .9em;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.note-editor-theme .note-mention:hover,
+.note-editor-theme .note-mention:focus-visible { background: rgb(var(--accent) / .18); outline: none; }
+.note-editor-theme .note-mention-project,
+.note-editor-theme .note-mention-note { color: rgb(var(--accent2)); background: rgb(var(--accent2) / .1); }
+.note-editor-theme .note-mention-person,
+.note-editor-theme .note-mention-activity { color: rgb(var(--ok)); background: rgb(var(--ok) / .1); }
+.note-editor-theme .note-mention-pull_request { color: rgb(var(--warn)); background: rgb(var(--warn) / .12); }
+.note-editor-theme .note-mention-decision { color: rgb(var(--accent)); background: rgb(var(--accent) / .1); }
+.note-editor-theme .note-mention-missing { color: rgb(var(--muted)); background: rgb(var(--sunken)); }
+
+.note-editor-theme .note-mention-preview {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  top: calc(100% + 6px);
+  display: block;
+  width: min(20rem, 80vw);
+  padding: .75rem;
+  white-space: normal;
+  animation: note-editor-preview-in var(--dur-fast) var(--ease) both;
+}
+
+@keyframes note-editor-preview-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @keyframes note-editor-popover-in {
   from { opacity: 0; transform: scale(.98); }
   to { opacity: 1; transform: scale(1); }

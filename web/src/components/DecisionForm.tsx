@@ -1,3 +1,4 @@
+import { RelatedNotes } from './RelatedNotes'
 import { useEffect, useState } from 'react'
 import type { Decision, DecisionInput } from '@/api/client'
 import { useMeta, useSaveDecision } from '@/api/hooks'
@@ -83,6 +84,7 @@ export function DecisionForm({ open, onClose, editing }: { open: boolean; onClos
         {text('consequences', 'Dampak / konsekuensi', 'Risiko, pekerjaan lanjutan, yang dikorbankan')}
         <PeoplePicker value={f.person_ids} onChange={(v) => set('person_ids', v)} />
         <LinksEditor value={f.links} onChange={(v) => set('links', v)} />
+        {open && editing && <RelatedNotes kind="decision" id={editing.id} onOpen={onClose} />}
         <ErrorText error={save.error} />
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" onClick={onClose}>Batal</Button>
