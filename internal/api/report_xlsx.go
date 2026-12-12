@@ -9,6 +9,7 @@ import (
 
 // renderXLSX: sheet Ringkasan, Per project, Kegiatan, Keputusan, dan (versi pribadi) PR & Author.
 func renderXLSX(doc reportDoc) ([]byte, error) {
+	doc = reportDocWithAbsoluteInternalLinks(doc)
 	f := excelize.NewFile()
 	defer f.Close()
 

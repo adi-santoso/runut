@@ -2,6 +2,7 @@ import { Check, Copy, Pencil, Trash2 } from 'lucide-react'
 import type { Activity } from '@/api/client'
 import { useActivityAction } from '@/api/hooks'
 import { formatDay, formatMinutes, spanText } from '@/lib'
+import { RecordLink } from './RecordLink'
 import { useCapture } from './capture'
 import { statusLabel } from './ui'
 
@@ -39,9 +40,9 @@ export function ActivityList({ items, empty, showDate = true, day }: { items: Ac
               {a.deadline && <span className="text-warn">· deadline {formatDay(a.deadline)}</span>}
               {a.people.length > 0 && <span>· {a.people.map((p) => p.name).join(', ')}</span>}
               {a.links.map((l) => (
-                <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                <RecordLink key={l.url} href={l.url} className="text-accent hover:underline">
                   {l.label || 'link'}
-                </a>
+                </RecordLink>
               ))}
             </div>
             <ProgressNotes a={a} day={day} />

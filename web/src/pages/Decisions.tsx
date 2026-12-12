@@ -6,6 +6,7 @@ import { useDeleteDecision } from '@/api/hooks'
 import { useCapture } from '@/components/capture'
 import { decisionStatusLabel } from '@/components/DecisionForm'
 import { Button, inputBase } from '@/components/ui'
+import { RecordLink } from '@/components/RecordLink'
 import { formatDate } from '@/lib'
 
 export function Decisions() {
@@ -61,7 +62,7 @@ export function Decisions() {
             <div className="mt-3 flex items-center gap-3 text-xs text-muted">
               {d.people.length > 0 && <span>{d.people.map((p) => p.name).join(', ')}</span>}
               {d.links.map((l) => (
-                <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{l.label || 'link'}</a>
+                <RecordLink key={l.url} href={l.url} className="text-accent hover:underline">{l.label || 'link'}</RecordLink>
               ))}
               <span className="ml-auto flex gap-1 opacity-0 transition group-hover:opacity-100">
                 <button onClick={() => openDecision(d)} className="rounded-md p-1.5 text-faint hover:bg-sunken hover:text-ink" aria-label="Ubah"><Pencil className="h-3.5 w-3.5" /></button>

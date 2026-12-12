@@ -37,6 +37,7 @@ h2{font-size:42px;letter-spacing:-.02em;margin:12px 0 34px}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:20px;overflow:hidden}
 .card{border:1px solid var(--line);border-radius:20px;padding:22px 26px;background:#fff8}
 .card .m{font-size:15px;color:var(--faint)}.card h3{font-size:24px;margin:8px 0 8px;line-height:1.25}.card p{font-size:17px;color:var(--muted);margin:0;line-height:1.45}
+.record-link{display:block;width:fit-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;margin-top:6px}
 table{width:100%;border-collapse:collapse;font-size:20px}th{text-align:left;color:var(--faint);font-weight:600;font-size:15px;padding:10px 12px;border-bottom:2px solid var(--line)}td{padding:11px 12px;border-bottom:1px solid var(--line)}
 .foot{position:absolute;left:88px;right:88px;bottom:34px;display:flex;justify-content:space-between;font-size:14px;color:var(--faint)}
 .progress{position:fixed;left:0;bottom:0;height:4px;background:var(--accent);transition:width .25s}
@@ -99,8 +100,8 @@ table{width:100%;border-collapse:collapse;font-size:20px}th{text-align:left;colo
   <div class="kicker">Keputusan teknis &amp; sorotan</div>
   <h2>{{with .Decisions}}{{len .}} keputusan teknis{{if $.Highlights}} · {{end}}{{end}}{{with .Highlights}}{{len .}} analisa, insiden &amp; arsitektur{{end}}</h2>
   <div class="cards">
-  {{range $i, $d := .Decisions}}{{if lt $i 4}}<div class="card"><div class="m">{{day $d.Date.Time}}{{with $d.ProjectName}} · {{.}}{{end}}</div><h3>{{$d.Title}}</h3>{{with $d.Decision}}<p>{{.}}</p>{{else}}{{with $d.Rationale}}<p>{{.}}</p>{{end}}{{end}}</div>{{end}}{{end}}
-  {{range $i, $a := .Highlights}}{{if lt (add $i (len $.Decisions)) 4}}<div class="card"><div class="m">{{day $a.Date.Time}} · {{$a.CategoryName}}{{with $a.ProjectName}} · {{.}}{{end}}</div><h3>{{$a.Title}}</h3>{{with $a.Notes}}<p>{{.}}</p>{{end}}</div>{{end}}{{end}}
+  {{range $i, $d := .Decisions}}{{if lt $i 4}}<div class="card"><div class="m">{{day $d.Date.Time}}{{with $d.ProjectName}} · {{.}}{{end}}</div><h3>{{$d.Title}}</h3>{{with $d.Decision}}<p>{{.}}</p>{{else}}{{with $d.Rationale}}<p>{{.}}</p>{{end}}{{end}}{{range $d.Links}}<a class="record-link" title="{{if .Label}}{{.Label}}{{else}}{{.Url}}{{end}}" href="{{.Url}}" target="_blank" rel="noreferrer">{{if .Label}}{{.Label}}{{else}}{{.Url}}{{end}}</a>{{end}}</div>{{end}}{{end}}
+  {{range $i, $a := .Highlights}}{{if lt (add $i (len $.Decisions)) 4}}<div class="card"><div class="m">{{day $a.Date.Time}} · {{$a.CategoryName}}{{with $a.ProjectName}} · {{.}}{{end}}</div><h3>{{$a.Title}}</h3>{{with $a.Notes}}<p>{{.}}</p>{{end}}{{range $a.Links}}<a class="record-link" title="{{if .Label}}{{.Label}}{{else}}{{.Url}}{{end}}" href="{{.Url}}" target="_blank" rel="noreferrer">{{if .Label}}{{.Label}}{{else}}{{.Url}}{{end}}</a>{{end}}</div>{{end}}{{end}}
   </div>
 </section>
 {{end}}
@@ -139,8 +140,8 @@ const slides=[...document.querySelectorAll('.slide')];let i=0;
 slides.forEach((s,n)=>{const f=document.createElement('div');f.className='foot';f.innerHTML='<span>{{.Title}} · {{.Range}}</span><span>'+(n+1)+' / '+slides.length+'</span>';s.appendChild(f)});
 function fit(){const k=Math.min(innerWidth/1340,innerHeight/770);slides.forEach(s=>s.style.transform='scale('+k+')')}
 function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,k)=>s.classList.toggle('on',k===i));document.querySelector('.progress').style.width=((i+1)/slides.length*100)+'%';history.replaceState(null,'','#'+(i+1))}
-addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))show(i+1);else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))show(i-1);else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);else if(e.key==='f'||e.key==='F')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()});
-addEventListener('click',e=>show(i+(e.clientX>innerWidth/3?1:-1)));
+addEventListener('keydown',e=>{if(e.target instanceof Element&&e.target.closest('a,button,input,select,textarea,[contenteditable="true"]'))return;if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))show(i+1);else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))show(i-1);else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);else if(e.key==='f'||e.key==='F')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()});
+addEventListener('click',e=>{if(e.target instanceof Element&&e.target.closest('a,button'))return;show(i+(e.clientX>innerWidth/3?1:-1))});
 addEventListener('resize',fit);fit();show((parseInt(location.hash.slice(1))||1)-1);
 </script>
 </body>

@@ -64,6 +64,43 @@ type reportBar struct {
 	PRPct, OtPct float64 // tinggi dalam persen dari Max
 }
 
+const reportURLBase = "http://localhost:7777"
+
+// isInternalLink mengenali path aplikasi yang aman dibuka di origin catatanku.
+// Backslash ditolak karena browser menormalkannya seperti slash pada URL HTTP,
+// sehingga path seperti /\\example.test dapat berubah menjadi URL eksternal.
+func isInternalLink(raw string) bool {
+	return strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//") && !strings.ContainsAny(raw, "\\\t\r\n")
+}
+
+func reportDocWithAbsoluteInternalLinks(doc reportDoc) reportDoc {
+	convert := func(links []Link) []Link {
+		links = slices.Clone(links)
+		for i := range links {
+			if isInternalLink(links[i].Url) {
+				links[i].Url = reportURLBase + links[i].Url
+			}
+		}
+		return links
+	}
+	doc.Decisions = slices.Clone(doc.Decisions)
+	for i := range doc.Decisions {
+		doc.Decisions[i].Links = convert(doc.Decisions[i].Links)
+	}
+	doc.Highlights = slices.Clone(doc.Highlights)
+	for i := range doc.Highlights {
+		doc.Highlights[i].Links = convert(doc.Highlights[i].Links)
+	}
+	doc.Days = slices.Clone(doc.Days)
+	for i := range doc.Days {
+		doc.Days[i].Activities = slices.Clone(doc.Days[i].Activities)
+		for j := range doc.Days[i].Activities {
+			doc.Days[i].Activities[j].Links = convert(doc.Days[i].Activities[j].Links)
+		}
+	}
+	return doc
+}
+
 func (s *Server) GetReport(ctx context.Context, r GetReportRequestObject) (GetReportResponseObject, error) {
 	p, prev, err := s.period(ctx, r.Params.Period, r.Params.From, r.Params.To, 0)
 	if err != nil {
@@ -355,6 +392,7 @@ func boldHTML(s string) htmltpl.HTML {
 }
 
 func renderMarkdown(doc reportDoc) ([]byte, error) {
+	doc = reportDocWithAbsoluteInternalLinks(doc)
 	t, err := texttpl.New("report.md").Funcs(funcs).ParseFS(reportFS, "reporttpl/report.md")
 	if err != nil {
 		return nil, err
@@ -369,6 +407,7 @@ func renderMarkdown(doc reportDoc) ([]byte, error) {
 }
 
 func renderHTML(name string, doc reportDoc) ([]byte, error) {
+	doc = reportDocWithAbsoluteInternalLinks(doc)
 	t, err := htmltpl.New(name).Funcs(funcs).ParseFS(reportFS, "reporttpl/"+name, "reporttpl/style.css")
 	if err != nil {
 		return nil, err

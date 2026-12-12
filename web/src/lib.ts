@@ -2,6 +2,11 @@ const fmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', y
 const fmtShort = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short' })
 const fmtTime = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
+/** Tautan internal berupa path satu slash; `//` dan backslash dapat dianggap host eksternal oleh browser. */
+export function isInternalLink(url: string) {
+  return url.startsWith('/') && !url.startsWith('//') && !/[\\\t\r\n]/.test(url)
+}
+
 /** "2026-11-16" → "16 Nov 2026" (tanggal tanpa zona waktu). */
 export const formatDate = (d: string) => fmt.format(new Date(d + 'T00:00:00'))
 export const formatDay = (d: string) => fmtShort.format(new Date(d + 'T00:00:00'))
