@@ -36,12 +36,13 @@ type Props = {
   projectId?: number | null
   noteTitle?: string
   onChange: (serialize: () => NoteChanges) => void
+  onHasContent: (hasContent: boolean) => void
   onReturnToTitle: () => void
   editorRef: RefObject<{ focus: () => void } | null>
 }
 type NoteBlock = PartialBlock<typeof noteMentionSchema.blockSchema, typeof noteMentionSchema.inlineContentSchema, typeof noteMentionSchema.styleSchema>
 
-function NoteEditor({ note, projectId = note.project_id, noteTitle = note.title, onChange, onReturnToTitle, editorRef }: Props) {
+function NoteEditor({ note, projectId = note.project_id, noteTitle = note.title, onChange, onHasContent, onReturnToTitle, editorRef }: Props) {
   const theme = useEditorTheme()
   const navigate = useNavigate()
   const { mutateAsync: createNote } = useCreateNote()
@@ -179,8 +180,10 @@ function NoteEditor({ note, projectId = note.project_id, noteTitle = note.title,
   const getPageItems = useCallback((query: string) => queryItems(query, true), [queryItems])
 
   const changed = useCallback(() => {
-    if (initialized.current) onChange(serialize)
-  }, [onChange, serialize])
+    if (!initialized.current) return
+    onChange(serialize)
+    onHasContent(!editor.isEmpty)
+  }, [editor, onChange, onHasContent, serialize])
 
   function onBackspace(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Backspace' || event.nativeEvent.isComposing || !(event.target instanceof HTMLElement)

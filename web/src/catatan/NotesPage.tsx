@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerE
 import { useQueryClient } from '@tanstack/react-query'
 import { PanelLeftOpen } from 'lucide-react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import type { Schemas } from '@/api/client'
+import { api, unwrap, type Schemas } from '@/api/client'
 import { Button, Dialog, ErrorText } from '@/components/ui'
 import { ProjectFilter } from '@/period'
 import { notesForProject } from './NoteProject'
@@ -10,7 +10,8 @@ import NoteDetail from './NoteDetail'
 import NotesHome from './NotesHome'
 import { NoteToast } from './NoteToast'
 import { NoteTree } from './NoteTree'
-import { subtreeIds, useNoteActions, useNoteTree } from './hooks'
+import { subtreeIds, useNoteActions, useNoteTree, type NoteSummary } from './hooks'
+import { NoteTemplateGallery, useNoteTemplates } from './NoteTemplateGallery'
 import { renameNote } from './noteSave'
 import './notes-layout.css'
 
@@ -56,6 +57,7 @@ export default function NotesPage() {
   const projectId = /^\d+$/.test(rawProject) && Number.isSafeInteger(Number(rawProject)) && Number(rawProject) > 0 ? Number(rawProject) : null
   const client = useQueryClient()
   const list = useNoteTree()
+  const templates = useNoteTemplates()
   const { create, move, remove, restore } = useNoteActions()
   const tree = list.data ?? []
   const filteredTree = useMemo(() => notesForProject(tree, projectId), [tree, projectId])
@@ -65,6 +67,7 @@ export default function NotesPage() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [resizing, setResizing] = useState(false)
   const [deleting, setDeleting] = useState<Schemas['NoteSummary']>()
+  const [templateGallery, setTemplateGallery] = useState(false)
   const [deleteError, setDeleteError] = useState<unknown>()
   const [toast, setToast] = useState<{ id: number; message: string; undo?: () => void }>()
   const nextToastId = useRef(0)
@@ -181,6 +184,29 @@ export default function NotesPage() {
     }
   }
 
+  async function setPinned(id: number, pinned: boolean) {
+    const before = client.getQueryData<NoteSummary[]>(['notes', 'tree'])
+    client.setQueryData<NoteSummary[]>(['notes', 'tree'], (items) => items?.map((item) => item.id === id ? {
+      ...item, pinned_at: pinned ? new Date().toISOString() : null,
+      pinned_position: pinned ? Math.max(-1, ...(items ?? []).map((row) => row.pinned_position ?? -1)) + 1 : null,
+    } : item))
+    try {
+      const note = await unwrap(api.PATCH('/notes/{id}', { params: { path: { id } }, body: { pinned, source: 'web' } }))
+      client.setQueryData<NoteSummary[]>(['notes', 'tree'], (items) => items?.map((item) => item.id === id ? { ...item, ...note } : item))
+      announce(pinned ? 'Ditambahkan ke favorit' : 'Dilepas dari favorit')
+    } catch (error) {
+      if (before) client.setQueryData(['notes', 'tree'], before)
+      showError(error)
+    }
+  }
+
+  async function orderPin(id: number, before_id?: number) {
+    try {
+      const result = await unwrap(api.POST('/notes/{id}/pin-order', { params: { path: { id } }, body: { before_id } }))
+      client.setQueryData(['notes', 'tree'], result.items)
+    } catch (error) { showError(error) }
+  }
+
   function requestDelete(id: number) {
     const note = tree.find((item) => item.id === id)
     if (note) {
@@ -249,6 +275,10 @@ export default function NotesPage() {
               onHide={hidePanel}
               loading={list.isPending}
               creating={create.isPending}
+              templates={templates.data ?? []}
+              onTemplates={() => setTemplateGallery(true)}
+              onPin={(id, pinned) => void setPinned(id, pinned)}
+              onPinOrder={(id, beforeId) => void orderPin(id, beforeId)}
             />
           </aside>
           <div
@@ -297,7 +327,7 @@ export default function NotesPage() {
             </div>
           )}
           {param === undefined ? (
-            <NotesHome tree={tree} projectId={projectId} loading={list.isPending} onCreate={() => { if (!create.isPending) void createPage() }} />
+            <NotesHome tree={tree} projectId={projectId} loading={list.isPending} onCreate={() => { if (!create.isPending) void createPage() }} onTemplates={() => setTemplateGallery(true)} />
           ) : activeId === undefined ? (
             <div className="mx-auto max-w-[760px] space-y-4 px-5 py-8">
               <p className="text-sm text-muted">Catatan tidak ditemukan.</p>
@@ -324,6 +354,7 @@ export default function NotesPage() {
           </Button>
         </div>
       </Dialog>
+      <NoteTemplateGallery open={templateGallery} onClose={() => setTemplateGallery(false)} onCreated={(id) => open(id, true)} />
       {toast && <NoteToast key={toast.id} message={toast.message} onUndo={toast.undo} onDismiss={() => setToast(undefined)} />}
     </>
   )

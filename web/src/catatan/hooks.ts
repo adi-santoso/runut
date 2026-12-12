@@ -69,8 +69,13 @@ export function cacheNote(client: QueryClient, note: Note) {
   const refsChanged = previous?.content_md !== note.content_md &&
     (previous?.content_md.includes('catatanku://') || note.content_md.includes('catatanku://'))
   client.setQueryData(noteKey(note.id), note)
-  const { id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet } = note
-  updateTreeNote(client, id, { parent_id, position, title, icon, project_id, updated_at, has_children, snippet })
+  const { id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet, is_template, is_builtin,
+    pinned_at, pinned_position, opened_at } = note
+  updateTreeNote(client, id, { parent_id, position, title, icon, project_id, updated_at, has_children, snippet,
+    is_template, is_builtin, pinned_at, pinned_position, opened_at })
+  client.setQueryData<NoteSummary[]>(['notes', 'recently-opened'], (items) => items?.map((item) => item.id === id
+    ? { ...item, parent_id, title, icon, project_id, updated_at, snippet, is_template, is_builtin, pinned_at, pinned_position, opened_at }
+    : item))
   if (refsChanged) void client.invalidateQueries({ queryKey: ['note-backlinks'] })
 }
 
@@ -114,9 +119,11 @@ export function useCreateNote() {
     mutationFn: async (input: Schemas['NoteCreate']) => {
       await client.cancelQueries({ queryKey: noteTreeKey })
       const note = await unwrap(api.POST('/notes', { body: { ...input, source: 'web' } }))
-      const { id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet } = note
+      const { id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet, is_template, is_builtin,
+        pinned_at, pinned_position, opened_at } = note
       client.setQueryData<NoteSummary[]>(noteTreeKey, (items) => items && withChildren([
-        ...items, { id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet },
+        ...items, { id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet,
+          is_template, is_builtin, pinned_at, pinned_position, opened_at },
       ]))
       cacheNote(client, note)
       return note

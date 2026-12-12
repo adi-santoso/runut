@@ -1,14 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { ChevronRight, SmilePlus } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router'
+import { ChevronRight, SmilePlus, Star } from 'lucide-react'
 import { EmojiPicker } from 'frimousse'
 import { RelatedNotes } from '@/components/RelatedNotes'
 import { Button, ErrorText } from '@/components/ui'
-import { noteTitle, useNote, type Note, type NoteSummary } from './hooks'
+import { api, unwrap } from '@/api/client'
+import { noteTitle, useNote, useNoteActions, type Note, type NoteSummary } from './hooks'
 import { useNoteSave } from './noteSave'
 import { NoteMenu } from './NoteMenu'
 import { NoteCover } from './NoteCover'
 import { NoteProject } from './NoteProject'
+import { useNoteTemplates } from './NoteTemplateGallery'
 import './noteDetail.css'
 
 const NoteEditor = lazy(() => import('./NoteEditor'))
@@ -151,11 +154,37 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
   note: Note; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void; onMessage: (message: string) => void
 }) {
   const save = useNoteSave(note)
+  const client = useQueryClient()
+  const { patch, create } = useNoteActions()
+  const templates = useNoteTemplates()
+  const navigate = useNavigate()
   const [resolutionError, setResolutionError] = useState<unknown>(null)
   const [resolving, setResolving] = useState(false)
+  const [hasContent, setHasContent] = useState(() => Boolean(note.content_md.trim() || note.md_appendix.trim()))
   const titleRef = useRef<HTMLTextAreaElement>(null)
   const editorRef = useRef<{ focus: () => void } | null>(null)
   const returnToTitle = useCallback(() => titleRef.current?.focus(), [])
+  const empty = !save.title.trim() && !hasContent
+  const editorChanged = useCallback((serialize: () => import('./noteSave').NoteChanges) => save.change(serialize), [save])
+  async function startFromTemplate(templateId: number) {
+    if (!empty) return
+    try {
+      const created = await create.mutateAsync({ template_id: templateId, parent_id: note.parent_id ?? undefined, source: 'web' })
+      navigate(`/catatan/${created.id}`, { replace: true, state: { focusNoteTitle: true } })
+    } catch (error) { onMessage(error instanceof Error ? error.message : 'Gagal membuat catatan dari template.') }
+  }
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void unwrap(api.POST('/notes/{id}/opened', { params: { path: { id: note.id } } })).then((summary) => {
+        client.setQueryData<NoteSummary[]>(['notes', 'tree'], (items) => items?.map((item) => item.id === note.id ? { ...item, ...summary } : item))
+        client.setQueryData(['notes', 'recently-opened'], (items: NoteSummary[] | undefined) => {
+          const current = items?.filter((item) => item.id !== note.id) ?? []
+          return [summary, ...current].slice(0, 5)
+        })
+      }).catch(() => undefined)
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [client, note.id])
   useEffect(() => {
     if (!autoFocus) return
     const dialog = document.querySelector('dialog[open]')
@@ -201,7 +230,19 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
           {save.phase === 'saved' && <span className="note-saved text-ok">Tersimpan</span>}
           {save.phase === 'failed' && <button type="button" className="text-bad underline" onClick={() => void save.flush()}>Gagal menyimpan · Coba lagi</button>}
         </div>
-        <NoteMenu id={note.id} title={save.title} tree={tree} markdown={save.markdown} onDelete={onDelete} onMessage={onMessage} />
+        {!note.is_template && <button type="button" aria-label={note.pinned_at ? 'Lepas dari favorit' : 'Tambahkan ke favorit'} aria-pressed={Boolean(note.pinned_at)}
+          title={note.pinned_at ? 'Lepas dari favorit' : 'Tambahkan ke favorit'}
+          onClick={(event) => {
+            const next = !note.pinned_at
+            if (next && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              event.currentTarget.animate([{ transform: 'scale(.82)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.2,0,0,1)' })
+            }
+            patch.mutate({ id: note.id, body: { pinned: next } }, { onSuccess: (updated) => onMessage(updated.pinned_at ? 'Ditambahkan ke favorit' : 'Dilepas dari favorit'), onError: (error) => onMessage(error.message) })
+          }}
+          className={`grid size-8 shrink-0 place-items-center rounded-lg transition-transform duration-(--dur-fast) hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent active:scale-90 ${note.pinned_at ? 'text-warn' : 'text-faint hover:text-ink'}`}>
+          <Star className={`size-4 ${note.pinned_at ? 'fill-current' : ''}`} />
+        </button>}
+        <NoteMenu id={note.id} title={save.title} tree={tree} markdown={save.markdown} onDelete={onDelete} onMessage={onMessage} isTemplate={note.is_template} isBuiltin={note.is_builtin} />
       </header>
       <article className="mx-auto max-w-[46rem] animate-enter px-5 py-10 sm:px-9 sm:py-14">
         {save.phase === 'conflict' && (
@@ -239,6 +280,15 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
         <div className="mt-3">
           <NoteProject value={save.project_id} onChange={(project_id) => save.change({ project_id })} />
         </div>
+        {empty && templates.data?.length ? <div className="mt-5 animate-fade" aria-label="Saran template">
+          <p className="mb-2 text-xs font-medium text-muted">Mulai dengan template</p>
+          <div className="flex flex-wrap gap-2">
+            {templates.data.slice(0, 5).map((template) => <button type="button" key={template.id} disabled={create.isPending}
+              onClick={() => void startFromTemplate(template.id)} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-muted transition-colors hover:border-accent/40 hover:bg-accent/5 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50">
+              <span aria-hidden>{template.icon || '📋'}</span>{template.title}
+            </button>)}
+          </div>
+        </div> : null}
         <div className="relative mt-6 min-h-32">
           <Suspense fallback={
             <div aria-busy="true" aria-label="Memuat editor" className="space-y-3">
@@ -251,7 +301,8 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
               note={save.reloaded ?? save.initialEditorNote}
               projectId={save.project_id}
               noteTitle={save.title}
-              onChange={save.change}
+              onChange={editorChanged}
+              onHasContent={setHasContent}
               onReturnToTitle={returnToTitle}
               editorRef={editorRef}
             />

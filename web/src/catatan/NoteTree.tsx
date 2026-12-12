@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight, Ellipsis, FileText, FolderUp, PanelLeftClose, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, Ellipsis, FileText, FolderUp, PanelLeftClose, Pencil, Plus, Sparkles, Star, Trash2 } from 'lucide-react'
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { attachInstruction, extractInstruction, type Instruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item'
 import type { Schemas } from '@/api/client'
 import { Collapse } from '@/components/Collapse'
 import { Button, inputCls } from '@/components/ui'
+import { noteTitle } from './hooks'
 
 type Note = Schemas['NoteSummary']
 type Move = Schemas['NoteMove']
@@ -37,9 +38,14 @@ type Props = {
   onHide: () => void
   creating: boolean
   loading: boolean
+  templates?: Note[]
+  onTemplates?: () => void
+  onPin?: (id: number, pinned: boolean) => void
+  onPinOrder?: (id: number, beforeId?: number) => void
 }
 
-export function NoteTree({ tree, activeId, projectId, filter, onOpen, onCreate, onRename, onMove, onDelete, onHide, creating, loading }: Props) {
+export function NoteTree({ tree, activeId, projectId, filter, onOpen, onCreate, onRename, onMove, onDelete, onHide, creating, loading,
+  templates = [], onTemplates, onPin, onPinOrder }: Props) {
   const [expanded, setExpanded] = useState(initialExpansion)
   const [focusedId, setFocusedId] = useState<number>()
   const [renaming, setRenaming] = useState<number>()
@@ -282,6 +288,9 @@ export function NoteTree({ tree, activeId, projectId, filter, onOpen, onCreate, 
 
   const menuNote = menu && byId.get(menu.id)
   const anchor = menu?.anchor.getBoundingClientRect()
+  const favorites = tree.filter((note) => note.pinned_at).sort((a, b) => (a.pinned_position ?? 0) - (b.pinned_position ?? 0))
+  const [templateOpen, setTemplateOpen] = useState(false)
+  const [dragFavorite, setDragFavorite] = useState<number>()
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -289,12 +298,51 @@ export function NoteTree({ tree, activeId, projectId, filter, onOpen, onCreate, 
         <Button variant="primary" onClick={() => create()} disabled={creating || loading} className="min-w-0 flex-1">
           <Plus className="size-4 shrink-0" /> Catatan baru
         </Button>
+        <Button variant="secondary" onClick={onTemplates} disabled={loading} className="shrink-0 px-2" title="Buat dari template" aria-label="Buat dari template">
+          <Sparkles className="size-4" />
+        </Button>
         <Button variant="ghost" onClick={onHide} className="shrink-0 px-2" title="Sembunyikan panel (⌘\\)" aria-label="Sembunyikan panel">
           <PanelLeftClose className="size-4" />
         </Button>
       </div>
       <div className="px-3 pb-2 [&>select]:w-full">{filter}</div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
+        {favorites.length > 0 && <section className="mb-3" aria-label="Favorit">
+          <h2 className="flex items-center gap-1.5 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-faint"><Star className="size-3 fill-current text-warn" />Favorit</h2>
+          <ul className="space-y-0.5" aria-label="Catatan favorit" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+            if (event.target !== event.currentTarget) return
+            event.preventDefault()
+            const id = dragFavorite
+            if (id && favorites.at(-1)?.id !== id) onPinOrder?.(id)
+            setDragFavorite(undefined)
+          }}>
+            {favorites.map((note, index) => <li key={note.id} draggable onDragStart={(event) => {
+              setDragFavorite(note.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('application/x-catatanku-note', String(note.id))
+            }} onDragEnd={() => setDragFavorite(undefined)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+              event.preventDefault()
+              const id = dragFavorite
+              if (id && id !== note.id) {
+                const rect = event.currentTarget.getBoundingClientRect()
+                const below = event.clientY > rect.top + rect.height / 2
+                const before = below ? favorites[index + 1]?.id : note.id
+                if (before !== id) onPinOrder?.(id, before)
+              }
+              setDragFavorite(undefined)
+            }} className={`group/favorite flex items-center gap-1 rounded-md ${dragFavorite === note.id ? 'opacity-40' : ''}`}>
+              <button type="button" onClick={() => onOpen(note.id)} title="Alt+↑/↓ untuk mengurutkan favorit" onKeyDown={(event) => {
+                if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+                event.preventDefault()
+                const target = event.key === 'ArrowUp' ? favorites[index - 1]?.id : favorites[index + 2]?.id
+                if (event.key === 'ArrowUp' && target !== undefined) onPinOrder?.(note.id, target)
+                else if (event.key === 'ArrowDown' && index < favorites.length - 1) onPinOrder?.(note.id, target)
+              }} className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent ${activeId === note.id ? 'bg-accent/10 text-accent' : 'text-muted'}`}>
+                <Star className="size-3.5 shrink-0 fill-current text-warn" aria-hidden /><span aria-hidden>{note.icon || '📄'}</span><span className="truncate">{noteTitle(note)}</span>
+              </button>
+              <button type="button" aria-label={`Lepas favorit ${noteTitle(note)}`} title="Lepas dari favorit" className="rounded p-1 text-faint opacity-0 hover:bg-sunken hover:text-ink focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent group-hover/favorite:opacity-100 [@media(hover:none)]:opacity-100" onClick={() => onPin?.(note.id, false)}><Star className="size-3.5" /></button>
+            </li>)}
+          </ul>
+          <p className="px-2 pt-1 text-[10px] text-faint">Seret atau tekan Alt+↑/↓ untuk mengurutkan</p>
+        </section>}
         {loading ? (
           <div aria-label="Memuat daftar catatan" className="space-y-2 p-2">
             {[66, 78, 50, 70].map((width) => <div key={width} className="h-5 animate-pulse rounded bg-sunken" style={{ width: `${width}%` }} />)}
@@ -304,6 +352,18 @@ export function NoteTree({ tree, activeId, projectId, filter, onOpen, onCreate, 
         ) : (
           <ul role="tree" aria-label="Pohon halaman Catatan" ref={treeRef}>{renderGroup(null, 0)}</ul>
         )}
+        <section className="mt-3 border-t border-line pt-2" aria-label="Template">
+          <button type="button" aria-expanded={templateOpen} onClick={() => setTemplateOpen((value) => !value)} className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs font-semibold text-muted hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent">
+            <span>Template <span className="font-normal text-faint">{templates.length || ''}</span></span><ChevronRight className={`size-3.5 transition-transform ${templateOpen ? 'rotate-90' : ''}`} />
+          </button>
+          {templateOpen && <div className="mt-1 space-y-0.5">
+            {templates.map((template) => <button type="button" key={template.id} onClick={() => onOpen(template.id)} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-muted hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent">
+              <span aria-hidden>{template.icon || '📋'}</span><span className="truncate">{noteTitle(template)}</span>
+            </button>)}
+            {!templates.length && <p className="px-2 py-2 text-xs text-faint">Belum ada template.</p>}
+            <button type="button" onClick={onTemplates} className="w-full rounded-md px-2 py-1.5 text-left text-xs text-accent hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent">Kelola / buat dari template…</button>
+          </div>}
+        </section>
       </div>
       <p className="border-t border-line px-3 py-2 text-[11px] text-faint">
         <kbd>⌘&#92;</kbd> panel · <kbd>⌘⇧.</kbd> salin tautan · <kbd>F2</kbd> ganti nama
@@ -331,6 +391,7 @@ export function NoteTree({ tree, activeId, projectId, filter, onOpen, onCreate, 
           }}
         >
           <MenuItem icon={Pencil} action={() => { closeMenu(); setRenaming(menuNote.id) }}>Ganti nama</MenuItem>
+          <MenuItem icon={Star} action={() => { closeMenu(true); onPin?.(menuNote.id, !menuNote.pinned_at) }}>{menuNote.pinned_at ? 'Lepas dari favorit' : 'Tambahkan ke favorit'}</MenuItem>
           <MenuItem icon={Plus} action={() => { closeMenu(); create(menuNote.id) }} disabled={creating}>Tambah halaman di dalam</MenuItem>
           <MenuItem icon={FolderUp} action={() => { closeMenu(true); move(menuNote.id, { parent_id: null }) }} disabled={menuNote.parent_id === null}>Pindahkan ke akar</MenuItem>
           <MenuItem icon={Trash2} action={() => { closeMenu(true); onDelete(menuNote.id) }} danger>Hapus</MenuItem>

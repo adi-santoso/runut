@@ -28,6 +28,11 @@ export function SearchPanel({ onOpen }: { onOpen: (item: SearchSelection) => voi
   const searching = keyword !== ''
   const settled = keyword === q
   const notes = useNoteTree()
+  const recent = useQuery({
+    queryKey: ['notes', 'recently-opened'],
+    enabled: !searching,
+    queryFn: () => unwrap(api.GET('/notes/recently-opened')),
+  })
   const create = useCreateNote()
 
   useEffect(() => {
@@ -50,10 +55,8 @@ export function SearchPanel({ onOpen }: { onOpen: (item: SearchSelection) => voi
         icon: item.kind === 'note' ? byId.get(item.id)?.icon : undefined,
       }))
     }
-  } else if (notes.data) {
-    items = [...notes.data]
-      .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.id - a.id)
-      .slice(0, 5)
+  } else if (recent.data) {
+    items = recent.data
       .map((note) => ({
         id: note.id,
         kind: 'note',
@@ -64,7 +67,7 @@ export function SearchPanel({ onOpen }: { onOpen: (item: SearchSelection) => voi
       }))
   }
 
-  const loading = searching ? (!settled || search.isPending) : notes.isPending
+  const loading = searching ? (!settled || search.isPending) : recent.isPending
   const offerCreate = searching && settled && search.isSuccess && items.length === 0
   const count = items.length + Number(offerCreate)
   const active = count ? Math.min(selected, count - 1) : -1
@@ -125,9 +128,9 @@ export function SearchPanel({ onOpen }: { onOpen: (item: SearchSelection) => voi
         />
       </div>
 
-      {!searching && items.length > 0 && <p className="px-3 pt-3 text-xs font-medium text-muted">Catatan baru diubah</p>}
+      {!searching && items.length > 0 && <p className="px-3 pt-3 text-xs font-medium text-muted">Terakhir dibuka</p>}
       <ul ref={listRef} id={listId} className="mt-2 max-h-[50vh] overflow-y-auto" role="listbox"
-        aria-label={searching ? 'Hasil pencarian' : 'Catatan baru diubah'} aria-busy={loading || create.isPending}>
+        aria-label={searching ? 'Hasil pencarian' : 'Terakhir dibuka'} aria-busy={loading || create.isPending}>
         {items.map((item, index) => (
           <li key={`${item.kind}-${item.id}`} id={optionId(index)} role="option" aria-selected={index === active}
             onMouseMove={() => setSelected(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => onOpen(item)}
@@ -153,9 +156,9 @@ export function SearchPanel({ onOpen }: { onOpen: (item: SearchSelection) => voi
       </ul>
 
       {loading && <p className="px-3 py-5 text-sm text-faint" role="status">{searching ? 'Mencari…' : 'Memuat catatan…'}</p>}
-      {!searching && !loading && !notes.isError && items.length === 0 &&
+      {!searching && !loading && !recent.isError && items.length === 0 &&
         <p className="px-3 py-5 text-sm text-faint">Masukkan kata kunci untuk mencari.</p>}
-      <ErrorText error={create.error || (searching ? settled && search.error : notes.error)} />
+      <ErrorText error={create.error || (searching ? settled && search.error : recent.error)} />
     </div>
   )
 }

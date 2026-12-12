@@ -1,5 +1,8 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Clipboard, Download, FolderInput, Link2, MoreHorizontal, Trash2 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
+import { Clipboard, Download, FolderInput, Link2, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react'
+import { api, unwrap } from '@/api/client'
 import { Button, Dialog, ErrorText, inputCls } from '@/components/ui'
 import { noteTitle, subtreeIds, useNoteActions, type NoteSummary } from './hooks'
 
@@ -10,6 +13,8 @@ type Props = {
   markdown: () => string
   onDelete: () => void
   onMessage: (message: string) => void
+  isTemplate?: boolean
+  isBuiltin?: boolean
 }
 
 function downloadMarkdown(title: string, markdown: string) {
@@ -22,10 +27,13 @@ function downloadMarkdown(title: string, markdown: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function NoteMenu({ id, title, tree, markdown, onDelete, onMessage }: Props) {
+export function NoteMenu({ id, title, tree, markdown, onDelete, onMessage, isTemplate = false, isBuiltin = false }: Props) {
   const [moving, setMoving] = useState(false)
   const [filter, setFilter] = useState('')
   const { move } = useNoteActions()
+  const { create } = useNoteActions()
+  const client = useQueryClient()
+  const navigate = useNavigate()
   const menu = useRef<HTMLDetailsElement>(null)
   const parent = tree.find((item) => item.id === id)?.parent_id ?? null
   const allowed = useMemo(() => {
@@ -86,6 +94,23 @@ export function NoteMenu({ id, title, tree, markdown, onDelete, onMessage }: Pro
     }
   }
 
+  async function makeTemplate() {
+    close()
+    try {
+      await unwrap(api.POST('/notes/{id}/template', { params: { path: { id } } }))
+      await client.invalidateQueries({ queryKey: ['notes', 'templates'] })
+      onMessage('Template dibuat. Kelola di bagian Template pada panel.')
+    } catch (error) { onMessage(error instanceof Error ? error.message : 'Gagal membuat template.') }
+  }
+
+  async function useTemplate() {
+    close()
+    try {
+      const note = await create.mutateAsync({ template_id: id, parent_id: parent ?? undefined, source: 'web' })
+      navigate('/catatan/' + note.id, { state: { focusNoteTitle: true } })
+    } catch (error) { onMessage(error instanceof Error ? error.message : 'Gagal membuat catatan dari template.') }
+  }
+
   return (
     <>
       <details ref={menu} className="relative shrink-0" onKeyDown={(event) => {
@@ -113,12 +138,17 @@ export function NoteMenu({ id, title, tree, markdown, onDelete, onMessage }: Pro
           }}>
             <Download className="h-4 w-4" />Unduh .md
           </Button>
-          <Button variant="ghost" className={actions} onClick={openMove}>
+          {!isTemplate && <Button variant="ghost" className={actions} onClick={openMove}>
             <FolderInput className="h-4 w-4" />Pindahkan ke…
-          </Button>
-          <Button variant="ghost" className={actions + ' text-bad'} onClick={() => { close(); onDelete() }}>
+          </Button>}
+          {isTemplate ? <Button variant="ghost" className={actions} onClick={() => void useTemplate()} disabled={create.isPending}>
+            <Sparkles className="h-4 w-4" />Gunakan template
+          </Button> : <Button variant="ghost" className={actions} onClick={() => void makeTemplate()}>
+            <Sparkles className="h-4 w-4" />Jadikan template
+          </Button>}
+          {!(isTemplate && isBuiltin) && <Button variant="ghost" className={actions + ' text-bad'} onClick={() => { close(); onDelete() }}>
             <Trash2 className="h-4 w-4" />Hapus
-          </Button>
+          </Button>}
         </div>
       </details>
       <Dialog open={moving} onClose={() => { if (!move.isPending) setMoving(false) }} title="Pindahkan catatan">

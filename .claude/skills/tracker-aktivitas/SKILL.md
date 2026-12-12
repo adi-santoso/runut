@@ -128,3 +128,13 @@ Rujukan memakai `[@Label](catatanku://jenis/id)` dengan jenis `project`, `person
 curl -fsS -X POST "$B/notes" -H 'content-type: application/json' \
   -d '{"parent_id":42,"title":"Notulen meeting","content_md":"## Agenda\n\n## Keputusan","source":"claude"}'
 ```
+
+Untuk membuat catatan rutin dari template, ambil pilihan dari `GET /notes/templates` lalu kirim `template_id` ke `POST /notes`. Contoh notulen meeting weekly Wawawa di bawah catatan induk ID 42:
+
+```bash
+curl -fsS "$B/notes/templates" | jq '.[] | {id, title}'
+curl -fsS -X POST "$B/notes" -H 'content-type: application/json' \
+  -d '{"template_id":1,"parent_id":42,"title":"Notulen meeting weekly Wawawa","source":"claude"}'
+```
+
+ID template pada contoh mengikuti hasil daftar di aplikasi. Variabel `{{tanggal}}`, `{{tanggal_pendek}}`, `{{sprint}}`, dan `{{judul_induk}}` diisi oleh server ketika template dipakai.
