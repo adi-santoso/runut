@@ -2,10 +2,10 @@
 -- Pencarian global: setiap kata di `patterns` (sudah berbentuk %kata%) harus cocok.
 -- note_path = jalur leluhur catatan ("Proyek › Wawawa"), NULL untuk catatan akar.
 WITH RECURSIVE note_path AS (
-    SELECT n.id, NULL::text AS path, n.parent_id AS up FROM notes n WHERE n.deleted_at IS NULL
+    SELECT n.id, NULL::text AS path, n.parent_id AS up FROM notes n WHERE n.deleted_at IS NULL AND NOT n.is_template
     UNION ALL
     SELECT np.id, coalesce(nullif(p.title, ''), 'Tanpa judul') || coalesce(' › ' || np.path, ''), p.parent_id
-    FROM note_path np JOIN notes p ON p.id = np.up
+    FROM note_path np JOIN notes p ON p.id = np.up AND NOT p.is_template
 )
 SELECT kind, id, date, title, subtitle, url FROM (
     SELECT 'activity'::text AS kind, a.id, a.date, a.title,
@@ -38,7 +38,7 @@ SELECT kind, id, date, title, subtitle, url FROM (
            NULL::text
     FROM notes n
     LEFT JOIN note_path np ON np.id = n.id AND np.up IS NULL
-    WHERE n.deleted_at IS NULL AND (n.title || ' ' || n.content_text) ILIKE ALL (sqlc.arg(patterns)::text[])
+    WHERE n.deleted_at IS NULL AND NOT n.is_template AND (n.title || ' ' || n.content_text) ILIKE ALL (sqlc.arg(patterns)::text[])
 ) x
 ORDER BY date DESC, id DESC
 LIMIT sqlc.arg(lim);

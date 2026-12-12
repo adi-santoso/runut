@@ -138,7 +138,7 @@ func noteValuePtr[T any](v T) *T { return &v }
 
 func toBacklinkSummary(r store.ListNoteBacklinksRow) NoteSummary {
 	return NoteSummary{Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon,
-		ProjectId: r.ProjectID, UpdatedAt: r.UpdatedAt, HasChildren: r.HasChildren, Snippet: notes.Snippet(r.SnippetSrc, snippetLen), IsTemplate: r.IsTemplate, PinnedAt: r.PinnedAt, PinnedPosition: r.PinnedPosition, OpenedAt: r.OpenedAt}
+		ProjectId: r.ProjectID, UpdatedAt: r.UpdatedAt, HasChildren: r.HasChildren, Snippet: notes.Snippet(r.SnippetSrc, snippetLen), IsTemplate: r.IsTemplate, IsBuiltin: r.IsBuiltin, PinnedAt: r.PinnedAt, PinnedPosition: r.PinnedPosition, OpenedAt: r.OpenedAt}
 }
 
 func (s *Server) ListNoteMentionSuggestions(ctx context.Context, r ListNoteMentionSuggestionsRequestObject) (ListNoteMentionSuggestionsResponseObject, error) {
@@ -199,7 +199,7 @@ func (s *Server) ListNoteTemplates(ctx context.Context, _ ListNoteTemplatesReque
 	}
 	return ListNoteTemplates200JSONResponse(mapSlice(rows, func(r store.ListNoteTemplatesRow) NoteSummary {
 		return NoteSummary{Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon, ProjectId: r.ProjectID, UpdatedAt: r.UpdatedAt,
-			HasChildren: r.HasChildren, Snippet: notes.Snippet(r.SnippetSrc, snippetLen), IsTemplate: r.IsTemplate, PinnedAt: r.PinnedAt, PinnedPosition: r.PinnedPosition, OpenedAt: r.OpenedAt}
+			HasChildren: r.HasChildren, Snippet: notes.Snippet(r.SnippetSrc, snippetLen), IsTemplate: r.IsTemplate, IsBuiltin: r.IsBuiltin, PinnedAt: r.PinnedAt, PinnedPosition: r.PinnedPosition, OpenedAt: r.OpenedAt}
 	})), nil
 }
 
@@ -210,7 +210,7 @@ func (s *Server) ListRecentlyOpenedNotes(ctx context.Context, _ ListRecentlyOpen
 	}
 	return ListRecentlyOpenedNotes200JSONResponse(mapSlice(rows, func(r store.ListRecentOpenedNotesRow) NoteSummary {
 		return NoteSummary{Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon, ProjectId: r.ProjectID, UpdatedAt: r.UpdatedAt,
-			HasChildren: r.HasChildren, Snippet: notes.Snippet(r.SnippetSrc, snippetLen), IsTemplate: r.IsTemplate, PinnedAt: r.PinnedAt, PinnedPosition: r.PinnedPosition, OpenedAt: r.OpenedAt}
+			HasChildren: r.HasChildren, Snippet: notes.Snippet(r.SnippetSrc, snippetLen), IsTemplate: r.IsTemplate, IsBuiltin: r.IsBuiltin, PinnedAt: r.PinnedAt, PinnedPosition: r.PinnedPosition, OpenedAt: r.OpenedAt}
 	})), nil
 }
 
@@ -228,12 +228,19 @@ func (s *Server) MakeNoteTemplate(ctx context.Context, r MakeNoteTemplateRequest
 		if _, err := q.GetNote(ctx, r.Id); err != nil {
 			return err
 		}
-		source := store.EntrySourceApi
+		source := store.EntrySourceWeb
 		if r.Body != nil && r.Body.Source != nil {
 			source = store.EntrySource(*r.Body.Source)
 		}
 		id, err := q.CreateNoteTemplateCopy(ctx, store.CreateNoteTemplateCopyParams{ID: r.Id, Source: source})
 		if err != nil {
+			return err
+		}
+		copy, err := q.GetNote(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := syncNoteRefs(ctx, q, id, copy.ContentMd); err != nil {
 			return err
 		}
 		out, err = s.loadNote(ctx, q, id)
@@ -316,7 +323,7 @@ func (s *Server) MarkNoteOpened(ctx context.Context, r MarkNoteOpenedRequestObje
 
 func toNoteSummaryFromGet(r store.GetNoteRow) NoteSummary {
 	return NoteSummary{Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon, ProjectId: r.ProjectID, UpdatedAt: r.UpdatedAt,
-		HasChildren: r.HasChildren, Snippet: notes.Snippet(r.ContentText, snippetLen), IsTemplate: r.IsTemplate, PinnedAt: r.PinnedAt, PinnedPosition: r.PinnedPosition, OpenedAt: r.OpenedAt}
+		HasChildren: r.HasChildren, Snippet: notes.Snippet(r.ContentText, snippetLen), IsTemplate: r.IsTemplate, IsBuiltin: r.BuiltinKey != nil, PinnedAt: r.PinnedAt, PinnedPosition: r.PinnedPosition, OpenedAt: r.OpenedAt}
 }
 
 // ---------- posisi ----------
@@ -454,9 +461,10 @@ func (s *Server) CreateNote(ctx context.Context, r CreateNoteRequestObject) (Cre
 					return err
 				}
 			}
+			appendix := replace(tpl.MdAppendix)
 			id, err = q.InsertNoteFromTemplate(ctx, store.InsertNoteFromTemplateParams{
 				ParentID: b.ParentId, Position: pos, Title: title, Icon: icon, Content: content, ContentMd: md,
-				ContentText: notes.MarkdownToText(md), Source: source, ProjectID: projectID,
+				ContentText: notes.MarkdownToText(md), Source: source, ProjectID: projectID, Cover: tpl.Cover, MdAppendix: appendix,
 			})
 		} else {
 			id, err = q.InsertNote(ctx, store.InsertNoteParams{
@@ -552,7 +560,7 @@ func (s *Server) AppendNote(ctx context.Context, r AppendNoteRequestObject) (App
 
 func (s *Server) UpdateNote(ctx context.Context, r UpdateNoteRequestObject) (UpdateNoteResponseObject, error) {
 	b := r.Body
-	contentChanges := b.Title != nil || b.Content != nil || b.ContentMd != nil || b.Icon != nil || b.ProjectId.Set
+	contentChanges := b.Title != nil || b.Content != nil || b.ContentMd != nil || b.Icon != nil || b.ProjectId.Set || b.Cover.Set
 	if contentChanges && (b.Version == nil || *b.Version < 1) {
 		return nil, badRequest("version wajib diisi (versi catatan yang sedang diubah)")
 	}
@@ -605,16 +613,10 @@ func (s *Server) UpdateNote(ctx context.Context, r UpdateNoteRequestObject) (Upd
 	var out Note
 	err := s.inTx(ctx, func(q *store.Queries) error {
 		if b.Pinned != nil {
-			n, err := q.SetNotePinned(ctx, store.SetNotePinnedParams{ID: r.Id, Pinned: *b.Pinned})
-			if err != nil {
+			if err := q.LockNotePinOrder(ctx); err != nil {
 				return err
 			}
-			if n == 0 {
-				return pgx.ErrNoRows
-			}
-		}
-		if b.IsTemplate != nil {
-			n, err := q.UpdateNoteTemplateStatus(ctx, store.UpdateNoteTemplateStatusParams{ID: r.Id, IsTemplate: *b.IsTemplate})
+			n, err := q.SetNotePinned(ctx, store.SetNotePinnedParams{ID: r.Id, Pinned: *b.Pinned})
 			if err != nil {
 				return err
 			}

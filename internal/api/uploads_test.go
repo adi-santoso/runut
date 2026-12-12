@@ -67,7 +67,7 @@ func TestUploadMultipartDanBersihBersih(t *testing.T) {
 	unlinked := register(text + " tanpa rujukan")
 	n := s.testCreate(t, "[UJI-TES] lampiran sampah", nil)
 	md := "[Rujukan](" + linked.Url + ")"
-	if _, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: n.Version, ContentMd: &md}}); err != nil {
+	if _, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: &n.Version, ContentMd: &md}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.DeleteNote(ctx, DeleteNoteRequestObject{Id: n.Id}); err != nil {

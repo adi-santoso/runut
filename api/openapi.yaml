@@ -1732,7 +1732,7 @@ components:
 
     NoteSummary:
       type: object
-      required: [id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet, is_template, pinned_at, pinned_position, opened_at]
+      required: [id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet, is_template, is_builtin, pinned_at, pinned_position, opened_at]
       properties:
         id: { type: integer, format: int64 }
         parent_id: { type: integer, format: int64, nullable: true, description: Null = akar }
@@ -1744,6 +1744,7 @@ components:
         has_children: { type: boolean }
         snippet: { type: string, description: "Awal teks isi (maks. 140 karakter, dipotong di batas kata)" }
         is_template: { type: boolean }
+        is_builtin: { type: boolean, description: Template bawaan aplikasi; tidak dapat dihapus sebagai template }
         pinned_at: { type: string, format: date-time, nullable: true }
         pinned_position: { type: number, format: double, nullable: true }
         opened_at: { type: string, format: date-time, nullable: true }
@@ -1820,7 +1821,6 @@ components:
       properties:
         version: { type: integer, description: Versi catatan yang diubah (409 bila sudah berbeda) }
         pinned: { type: boolean, description: Set atau hapus favorit; operasi metadata ini tidak mengubah version/updated_at }
-        is_template: { type: boolean, description: Jadikan atau keluarkan catatan dari daftar template }
         merge_appendix: { type: boolean, description: Kosongkan appendix setelah isinya sudah dimasukkan ke content klien }
         title: { type: string }
         icon: { type: string, description: Emoji; string kosong menghapus ikon }

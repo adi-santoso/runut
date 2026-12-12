@@ -37,6 +37,34 @@ func TestNullableInt64MembedakanNullDariTidakDikirim(t *testing.T) {
 	}
 }
 
+func TestTemplateTidakMunculDiPencarian(t *testing.T) {
+	s := noteTestServer(t)
+	ctx := context.Background()
+	token := "template-search-regression-3b-unique"
+	title := "[UJI-TES] " + token
+	created, err := s.CreateNote(ctx, CreateNoteRequestObject{Body: &NoteCreate{Title: &title}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	note := Note(created.(CreateNote201JSONResponse))
+	t.Cleanup(func() { _, _ = s.DeleteNote(ctx, DeleteNoteRequestObject{Id: note.Id}) })
+	tplResult, err := s.MakeNoteTemplate(ctx, MakeNoteTemplateRequestObject{Id: note.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl := Note(tplResult.(MakeNoteTemplate200JSONResponse))
+	t.Cleanup(func() { _, _ = s.DeleteNote(ctx, DeleteNoteRequestObject{Id: tpl.Id}) })
+	result, err := s.Search(ctx, SearchRequestObject{Params: SearchParams{Q: token}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range result.(Search200JSONResponse) {
+		if item.Kind == SearchResultKindNote && item.Id == tpl.Id {
+			t.Fatalf("template muncul di hasil pencarian: %+v", item)
+		}
+	}
+}
+
 func TestNoteRefsTersinkronSaatBuatDanUbah(t *testing.T) {
 	s := noteTestServer(t)
 	ctx := context.Background()

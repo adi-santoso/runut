@@ -1549,6 +1549,8 @@ export interface components {
             /** @description Awal teks isi (maks. 140 karakter, dipotong di batas kata) */
             snippet: string;
             is_template: boolean;
+            /** @description Template bawaan aplikasi; tidak dapat dihapus sebagai template */
+            is_builtin: boolean;
             /** Format: date-time */
             pinned_at: string | null;
             /** Format: double */
@@ -1626,8 +1628,6 @@ export interface components {
             version?: number;
             /** @description Set atau hapus favorit; operasi metadata ini tidak mengubah version/updated_at */
             pinned?: boolean;
-            /** @description Jadikan atau keluarkan catatan dari daftar template */
-            is_template?: boolean;
             /** @description Kosongkan appendix setelah isinya sudah dimasukkan ke content klien */
             merge_appendix?: boolean;
             title?: string;
