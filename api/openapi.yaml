@@ -733,6 +733,38 @@ paths:
               schema: { $ref: "#/components/schemas/PrQueue" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /notes/mention-suggestions:
+    get:
+      operationId: listNoteMentionSuggestions
+      tags: [catatan]
+      summary: Saran entitas untuk mention di Catatan
+      parameters:
+        - { name: q, in: query, schema: { type: string, default: "" } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 30, default: 5 } }
+      responses:
+        "200":
+          description: Maksimal `limit` saran per jenis
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MentionSuggestion" } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/backlinks:
+    get:
+      operationId: listNoteBacklinks
+      tags: [catatan]
+      summary: Catatan aktif yang menyebut entitas
+      parameters:
+        - { name: kind, in: query, required: true, schema: { $ref: "#/components/schemas/MentionKind" } }
+        - { name: id, in: query, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+      responses:
+        "200":
+          description: Catatan yang menautkan entitas
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/NoteSummary" } }
+        default: { $ref: "#/components/responses/Problem" }
+
   /notes:
     get:
       operationId: listNotes
@@ -1557,6 +1589,20 @@ components:
         has_children: { type: boolean }
         snippet: { type: string, description: "Awal teks isi (maks. 140 karakter, dipotong di batas kata)" }
 
+    MentionKind:
+      type: string
+      enum: [project, person, pull_request, activity, decision, note]
+
+    MentionSuggestion:
+      type: object
+      required: [kind, id, label, sublabel]
+      properties:
+        kind: { $ref: "#/components/schemas/MentionKind" }
+        id: { type: integer, format: int64 }
+        label: { type: string }
+        sublabel: { type: string }
+        icon: { type: string, nullable: true }
+
     NoteBreadcrumb:
       type: object
       required: [id, title, icon]
@@ -1569,7 +1615,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/NoteSummary"
         - type: object
-          required: [content, content_md, version, source, created_at, breadcrumbs]
+          required: [content, content_md, version, source, created_at, breadcrumbs, backlinks]
           properties:
             content:
               type: array
@@ -1584,6 +1630,10 @@ components:
               type: array
               description: Leluhur dari akar sampai induk langsung
               items: { $ref: "#/components/schemas/NoteBreadcrumb" }
+            backlinks:
+              type: array
+              description: Catatan aktif lain yang menautkan halaman ini
+              items: { $ref: "#/components/schemas/NoteSummary" }
 
     NoteList:
       type: object

@@ -412,6 +412,12 @@ type Note struct {
 	DeletedAt   *time.Time
 }
 
+type NoteRef struct {
+	NoteID int64
+	Kind   string
+	RefID  int64
+}
+
 type Person struct {
 	ID          int64
 	Name        string

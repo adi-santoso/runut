@@ -13,6 +13,59 @@ SELECT n.*,
 FROM notes n
 WHERE n.id = $1 AND n.deleted_at IS NULL;
 
+-- name: ReplaceNoteRefs :exec
+DELETE FROM note_refs WHERE note_id = $1;
+
+-- name: InsertNoteRef :exec
+INSERT INTO note_refs (note_id, kind, ref_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING;
+
+-- name: ListNoteBacklinks :many
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.project_id, n.updated_at,
+       EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children,
+       left(n.content_text, 1000)::text AS snippet_src
+FROM note_refs r JOIN notes n ON n.id = r.note_id
+WHERE r.kind = $1 AND r.ref_id = $2 AND n.deleted_at IS NULL
+  AND NOT (r.kind = 'note' AND r.ref_id = n.id)
+ORDER BY n.updated_at DESC, n.id DESC;
+
+-- name: ListMentionSuggestions :many
+WITH candidates AS (
+    SELECT 'project'::text AS kind, p.id, p.name AS label, 'Project'::text AS sublabel, NULL::text AS icon,
+           CASE WHEN lower(p.name) = lower(sqlc.arg(q)::text) THEN 0 ELSE 1 END AS relevance, p.updated_at AS sort_at
+    FROM projects p LEFT JOIN project_repos pr ON pr.project_id = p.id
+    WHERE p.archived_at IS NULL AND (sqlc.arg(q)::text = '' OR p.name ILIKE '%' || sqlc.arg(q) || '%' OR EXISTS (SELECT 1 FROM project_repos x WHERE x.project_id = p.id AND x.pattern ILIKE '%' || sqlc.arg(q) || '%'))
+    UNION ALL
+    SELECT 'person', pe.id, pe.name, coalesce('@' || nullif(pe.github_login, ''), pe.role, 'Orang'), NULL::text,
+           CASE WHEN lower(pe.name) = lower(sqlc.arg(q)::text) THEN 0 ELSE 1 END, pe.updated_at
+    FROM people pe
+    WHERE pe.active AND (sqlc.arg(q)::text = '' OR pe.name ILIKE '%' || sqlc.arg(q) || '%' OR pe.github_login ILIKE '%' || sqlc.arg(q) || '%')
+    UNION ALL
+    SELECT 'pull_request', pr.id, pr.title, pr.repo || '#' || pr.number || ' · ' || coalesce(pr.result::text, pr.state::text, 'PR'), NULL::text,
+           CASE WHEN lower(pr.title) = lower(sqlc.arg(q)::text) THEN 0 ELSE 1 END, pr.updated_at
+    FROM pull_requests pr LEFT JOIN projects p ON p.id = pr.project_id
+    WHERE (sqlc.arg(q)::text = '' AND pr.review_date >= current_date - 7 OR sqlc.arg(q)::text <> '' AND (pr.title ILIKE '%' || sqlc.arg(q) || '%' OR pr.repo ILIKE '%' || sqlc.arg(q) || '%' OR pr.number::text ILIKE '%' || sqlc.arg(q) || '%' OR coalesce(p.name, '') ILIKE '%' || sqlc.arg(q) || '%'))
+    UNION ALL
+    SELECT 'activity', a.id, a.title, c.name || ' · ' || a.status::text, NULL::text,
+           CASE WHEN lower(a.title) = lower(sqlc.arg(q)::text) THEN 0 ELSE 1 END, a.updated_at
+    FROM activities a JOIN categories c ON c.id = a.category_id LEFT JOIN projects p ON p.id = a.project_id
+    WHERE a.deleted_at IS NULL AND (sqlc.arg(q)::text = '' AND a.status <> 'done' OR sqlc.arg(q)::text <> '' AND (a.title ILIKE '%' || sqlc.arg(q) || '%' OR coalesce(a.notes, '') ILIKE '%' || sqlc.arg(q) || '%' OR coalesce(p.name, '') ILIKE '%' || sqlc.arg(q) || '%'))
+    UNION ALL
+    SELECT 'decision', d.id, d.title, 'Keputusan teknis' || coalesce(' · ' || p.name, ''), NULL::text,
+           CASE WHEN lower(d.title) = lower(sqlc.arg(q)::text) THEN 0 ELSE 1 END, d.updated_at
+    FROM decisions d LEFT JOIN projects p ON p.id = d.project_id
+    WHERE d.deleted_at IS NULL AND sqlc.arg(q)::text <> '' AND (d.title ILIKE '%' || sqlc.arg(q) || '%' OR coalesce(d.context, '') ILIKE '%' || sqlc.arg(q) || '%' OR coalesce(p.name, '') ILIKE '%' || sqlc.arg(q) || '%')
+    UNION ALL
+    SELECT 'note', n.id, coalesce(nullif(n.title, ''), 'Tanpa judul'), 'Catatan', n.icon,
+           CASE WHEN lower(n.title) = lower(sqlc.arg(q)::text) THEN 0 ELSE 1 END, n.updated_at
+    FROM notes n
+    WHERE n.deleted_at IS NULL AND (sqlc.arg(q)::text = '' OR n.title ILIKE '%' || sqlc.arg(q) || '%' OR n.content_text ILIKE '%' || sqlc.arg(q) || '%')
+), ranked AS (
+    SELECT *, row_number() OVER (PARTITION BY kind ORDER BY relevance, sort_at DESC, id DESC) AS rank FROM candidates
+)
+SELECT kind, id, label, sublabel, icon FROM ranked
+WHERE rank <= sqlc.arg(lim)::int
+ORDER BY relevance, kind, id DESC;
+
 -- name: NoteAncestors :many
 -- Leluhur dari akar sampai induk langsung.
 WITH RECURSIVE anc AS (

@@ -101,6 +101,156 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (int64, 
 	return id, err
 }
 
+const insertNoteRef = `-- name: InsertNoteRef :exec
+INSERT INTO note_refs (note_id, kind, ref_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING
+`
+
+type InsertNoteRefParams struct {
+	NoteID int64
+	Kind   string
+	RefID  int64
+}
+
+func (q *Queries) InsertNoteRef(ctx context.Context, arg InsertNoteRefParams) error {
+	_, err := q.db.Exec(ctx, insertNoteRef, arg.NoteID, arg.Kind, arg.RefID)
+	return err
+}
+
+const listMentionSuggestions = `-- name: ListMentionSuggestions :many
+WITH candidates AS (
+    SELECT 'project'::text AS kind, p.id, p.name AS label, 'Project'::text AS sublabel, NULL::text AS icon,
+           CASE WHEN lower(p.name) = lower($2::text) THEN 0 ELSE 1 END AS relevance, p.updated_at AS sort_at
+    FROM projects p LEFT JOIN project_repos pr ON pr.project_id = p.id
+    WHERE p.archived_at IS NULL AND ($2::text = '' OR p.name ILIKE '%' || $2 || '%' OR EXISTS (SELECT 1 FROM project_repos x WHERE x.project_id = p.id AND x.pattern ILIKE '%' || $2 || '%'))
+    UNION ALL
+    SELECT 'person', pe.id, pe.name, coalesce('@' || nullif(pe.github_login, ''), pe.role, 'Orang'), NULL::text,
+           CASE WHEN lower(pe.name) = lower($2::text) THEN 0 ELSE 1 END, pe.updated_at
+    FROM people pe
+    WHERE pe.active AND ($2::text = '' OR pe.name ILIKE '%' || $2 || '%' OR pe.github_login ILIKE '%' || $2 || '%')
+    UNION ALL
+    SELECT 'pull_request', pr.id, pr.title, pr.repo || '#' || pr.number || ' · ' || coalesce(pr.result::text, pr.state::text, 'PR'), NULL::text,
+           CASE WHEN lower(pr.title) = lower($2::text) THEN 0 ELSE 1 END, pr.updated_at
+    FROM pull_requests pr LEFT JOIN projects p ON p.id = pr.project_id
+    WHERE ($2::text = '' AND pr.review_date >= current_date - 7 OR $2::text <> '' AND (pr.title ILIKE '%' || $2 || '%' OR pr.repo ILIKE '%' || $2 || '%' OR pr.number::text ILIKE '%' || $2 || '%' OR coalesce(p.name, '') ILIKE '%' || $2 || '%'))
+    UNION ALL
+    SELECT 'activity', a.id, a.title, c.name || ' · ' || a.status::text, NULL::text,
+           CASE WHEN lower(a.title) = lower($2::text) THEN 0 ELSE 1 END, a.updated_at
+    FROM activities a JOIN categories c ON c.id = a.category_id LEFT JOIN projects p ON p.id = a.project_id
+    WHERE a.deleted_at IS NULL AND ($2::text = '' AND a.status <> 'done' OR $2::text <> '' AND (a.title ILIKE '%' || $2 || '%' OR coalesce(a.notes, '') ILIKE '%' || $2 || '%' OR coalesce(p.name, '') ILIKE '%' || $2 || '%'))
+    UNION ALL
+    SELECT 'decision', d.id, d.title, 'Keputusan teknis' || coalesce(' · ' || p.name, ''), NULL::text,
+           CASE WHEN lower(d.title) = lower($2::text) THEN 0 ELSE 1 END, d.updated_at
+    FROM decisions d LEFT JOIN projects p ON p.id = d.project_id
+    WHERE d.deleted_at IS NULL AND $2::text <> '' AND (d.title ILIKE '%' || $2 || '%' OR coalesce(d.context, '') ILIKE '%' || $2 || '%' OR coalesce(p.name, '') ILIKE '%' || $2 || '%')
+    UNION ALL
+    SELECT 'note', n.id, coalesce(nullif(n.title, ''), 'Tanpa judul'), 'Catatan', n.icon,
+           CASE WHEN lower(n.title) = lower($2::text) THEN 0 ELSE 1 END, n.updated_at
+    FROM notes n
+    WHERE n.deleted_at IS NULL AND ($2::text = '' OR n.title ILIKE '%' || $2 || '%' OR n.content_text ILIKE '%' || $2 || '%')
+), ranked AS (
+    SELECT kind, id, label, sublabel, icon, relevance, sort_at, row_number() OVER (PARTITION BY kind ORDER BY relevance, sort_at DESC, id DESC) AS rank FROM candidates
+)
+SELECT kind, id, label, sublabel, icon FROM ranked
+WHERE rank <= $1::int
+ORDER BY relevance, kind, id DESC
+`
+
+type ListMentionSuggestionsParams struct {
+	Lim int32
+	Q   string
+}
+
+type ListMentionSuggestionsRow struct {
+	Kind     string
+	ID       int64
+	Label    string
+	Sublabel string
+	Icon     *string
+}
+
+func (q *Queries) ListMentionSuggestions(ctx context.Context, arg ListMentionSuggestionsParams) ([]ListMentionSuggestionsRow, error) {
+	rows, err := q.db.Query(ctx, listMentionSuggestions, arg.Lim, arg.Q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMentionSuggestionsRow
+	for rows.Next() {
+		var i ListMentionSuggestionsRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ID,
+			&i.Label,
+			&i.Sublabel,
+			&i.Icon,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNoteBacklinks = `-- name: ListNoteBacklinks :many
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.project_id, n.updated_at,
+       EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children,
+       left(n.content_text, 1000)::text AS snippet_src
+FROM note_refs r JOIN notes n ON n.id = r.note_id
+WHERE r.kind = $1 AND r.ref_id = $2 AND n.deleted_at IS NULL
+  AND NOT (r.kind = 'note' AND r.ref_id = n.id)
+ORDER BY n.updated_at DESC, n.id DESC
+`
+
+type ListNoteBacklinksParams struct {
+	Kind  string
+	RefID int64
+}
+
+type ListNoteBacklinksRow struct {
+	ID          int64
+	ParentID    *int64
+	Position    float64
+	Title       string
+	Icon        *string
+	ProjectID   *int64
+	UpdatedAt   time.Time
+	HasChildren bool
+	SnippetSrc  string
+}
+
+func (q *Queries) ListNoteBacklinks(ctx context.Context, arg ListNoteBacklinksParams) ([]ListNoteBacklinksRow, error) {
+	rows, err := q.db.Query(ctx, listNoteBacklinks, arg.Kind, arg.RefID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNoteBacklinksRow
+	for rows.Next() {
+		var i ListNoteBacklinksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Position,
+			&i.Title,
+			&i.Icon,
+			&i.ProjectID,
+			&i.UpdatedAt,
+			&i.HasChildren,
+			&i.SnippetSrc,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNoteParents = `-- name: ListNoteParents :many
 SELECT id, parent_id FROM notes WHERE deleted_at IS NULL AND parent_id IS NOT NULL
 `
@@ -338,6 +488,15 @@ func (q *Queries) PurgeNotes(ctx context.Context, ids []int64) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const replaceNoteRefs = `-- name: ReplaceNoteRefs :exec
+DELETE FROM note_refs WHERE note_id = $1
+`
+
+func (q *Queries) ReplaceNoteRefs(ctx context.Context, noteID int64) error {
+	_, err := q.db.Exec(ctx, replaceNoteRefs, noteID)
+	return err
 }
 
 const restoreNoteTree = `-- name: RestoreNoteTree :execrows

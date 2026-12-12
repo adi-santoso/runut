@@ -578,6 +578,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notes/mention-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saran entitas untuk mention di Catatan */
+        get: operations["listNoteMentionSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/backlinks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catatan aktif yang menyebut entitas */
+        get: operations["listNoteBacklinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notes": {
         parameters: {
             query?: never;
@@ -1379,6 +1413,16 @@ export interface components {
             /** @description Awal teks isi (maks. 140 karakter, dipotong di batas kata) */
             snippet: string;
         };
+        /** @enum {string} */
+        MentionKind: "project" | "person" | "pull_request" | "activity" | "decision" | "note";
+        MentionSuggestion: {
+            kind: components["schemas"]["MentionKind"];
+            /** Format: int64 */
+            id: number;
+            label: string;
+            sublabel: string;
+            icon?: string | null;
+        };
         NoteBreadcrumb: {
             /** Format: int64 */
             id: number;
@@ -1399,6 +1443,8 @@ export interface components {
             created_at: string;
             /** @description Leluhur dari akar sampai induk langsung */
             breadcrumbs: components["schemas"]["NoteBreadcrumb"][];
+            /** @description Catatan aktif lain yang menautkan halaman ini */
+            backlinks: components["schemas"]["NoteSummary"][];
         };
         NoteList: {
             items: components["schemas"]["NoteSummary"][];
@@ -2681,6 +2727,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrQueue"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNoteMentionSuggestions: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Maksimal `limit` saran per jenis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentionSuggestion"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNoteBacklinks: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["MentionKind"];
+                id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catatan yang menautkan entitas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteSummary"][];
                 };
             };
             default: components["responses"]["Problem"];

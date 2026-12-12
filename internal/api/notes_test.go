@@ -35,6 +35,47 @@ func TestNullableInt64MembedakanNullDariTidakDikirim(t *testing.T) {
 	}
 }
 
+func TestNoteRefsTersinkronSaatBuatDanUbah(t *testing.T) {
+	s := noteTestServer(t)
+	ctx := context.Background()
+	md := "Tautan [catatan](catatanku://note/987654321) dan [PR](catatanku://pull_request/42)"
+	needle := "mention-suggestion-2a-test"
+	title := "[UJI-TES] " + needle
+	created, err := s.CreateNote(ctx, CreateNoteRequestObject{Body: &NoteCreate{Title: &title, ContentMd: &md}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := Note(created.(CreateNote201JSONResponse))
+	empty, err := s.ListNoteMentionSuggestions(ctx, ListNoteMentionSuggestionsRequestObject{Params: ListNoteMentionSuggestionsParams{}})
+	if err != nil {
+		t.Fatalf("saran kosong gagal: %v, %v", empty, err)
+	}
+	filtered, err := s.ListNoteMentionSuggestions(ctx, ListNoteMentionSuggestionsRequestObject{Params: ListNoteMentionSuggestionsParams{Q: &needle}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	suggestions := filtered.(ListNoteMentionSuggestions200JSONResponse)
+	if len(suggestions) != 1 || suggestions[0].Kind != MentionKindNote || suggestions[0].Id != n.Id {
+		t.Fatalf("saran tersaring = %+v, mau catatan %d", suggestions, n.Id)
+	}
+	var count int
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM note_refs WHERE note_id=$1`, n.Id).Scan(&count); err != nil || count != 2 {
+		t.Fatalf("refs setelah create = %d, err=%v; mau 2", count, err)
+	}
+	updatedMD := "[PR](catatanku://pull_request/43)"
+	updated, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: n.Version, ContentMd: &updatedMD}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var oldCount int
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM note_refs WHERE note_id=$1 AND ref_id=42`, n.Id).Scan(&oldCount); err != nil || oldCount != 0 {
+		t.Fatalf("ref lama masih ada (%d), err=%v", oldCount, err)
+	}
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM note_refs WHERE note_id=$1 AND kind='pull_request' AND ref_id=43`, n.Id).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("refs setelah patch = %d, err=%v; respons=%+v", count, err, updated)
+	}
+}
+
 func ptr[T any](v T) *T { return &v }
 
 // Server uji memakai database test (TEST_DATABASE_URL / catatanku_test); dilewati bila tidak tersedia.

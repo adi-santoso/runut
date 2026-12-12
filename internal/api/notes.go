@@ -63,7 +63,72 @@ func (s *Server) loadNote(ctx context.Context, q *store.Queries, id int64) (Note
 	if err != nil {
 		return Note{}, err
 	}
-	return toNote(row, anc)
+	out, err := toNote(row, anc)
+	if err != nil {
+		return Note{}, err
+	}
+	backs, err := q.ListNoteBacklinks(ctx, store.ListNoteBacklinksParams{Kind: "note", RefID: id})
+	if err != nil {
+		return Note{}, err
+	}
+	out.Backlinks = mapSlice(backs, toBacklinkSummary)
+	return out, nil
+}
+
+func syncNoteRefs(ctx context.Context, q *store.Queries, noteID int64, md string) error {
+	if err := q.ReplaceNoteRefs(ctx, noteID); err != nil {
+		return err
+	}
+	for _, ref := range notes.ParseRefs(md) {
+		if err := q.InsertNoteRef(ctx, store.InsertNoteRefParams{NoteID: noteID, Kind: ref.Kind, RefID: ref.ID}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func toBacklinkSummary(r store.ListNoteBacklinksRow) NoteSummary {
+	return NoteSummary{Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon,
+		ProjectId: r.ProjectID, UpdatedAt: r.UpdatedAt, HasChildren: r.HasChildren, Snippet: notes.Snippet(r.SnippetSrc, snippetLen)}
+}
+
+func (s *Server) ListNoteMentionSuggestions(ctx context.Context, r ListNoteMentionSuggestionsRequestObject) (ListNoteMentionSuggestionsResponseObject, error) {
+	limit := 5
+	if r.Params.Limit != nil {
+		limit = *r.Params.Limit
+	}
+	if limit < 1 || limit > 30 {
+		return nil, badRequest("limit harus antara 1 dan 30")
+	}
+	query := ""
+	if r.Params.Q != nil {
+		query = *r.Params.Q
+	}
+	query = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query)
+	q := s.q()
+	rows, err := q.ListMentionSuggestions(ctx, store.ListMentionSuggestionsParams{Lim: int32(limit), Q: query})
+	if err != nil {
+		return nil, err
+	}
+	return ListNoteMentionSuggestions200JSONResponse(mapSlice(rows, func(r store.ListMentionSuggestionsRow) MentionSuggestion {
+		return MentionSuggestion{Kind: MentionKind(r.Kind), Id: r.ID, Label: r.Label, Sublabel: r.Sublabel, Icon: r.Icon}
+	})), nil
+}
+
+func (s *Server) ListNoteBacklinks(ctx context.Context, r ListNoteBacklinksRequestObject) (ListNoteBacklinksResponseObject, error) {
+	if r.Params.Id < 1 {
+		return nil, badRequest("id harus positif")
+	}
+	switch r.Params.Kind {
+	case MentionKindProject, MentionKindPerson, MentionKindPullRequest, MentionKindActivity, MentionKindDecision, MentionKindNote:
+	default:
+		return nil, badRequest("kind tidak dikenal")
+	}
+	rows, err := s.q().ListNoteBacklinks(ctx, store.ListNoteBacklinksParams{Kind: string(r.Params.Kind), RefID: r.Params.Id})
+	if err != nil {
+		return nil, err
+	}
+	return ListNoteBacklinks200JSONResponse(mapSlice(rows, toBacklinkSummary)), nil
 }
 
 func (s *Server) ListNotes(ctx context.Context, _ ListNotesRequestObject) (ListNotesResponseObject, error) {
@@ -164,6 +229,9 @@ func (s *Server) CreateNote(ctx context.Context, r CreateNoteRequestObject) (Cre
 		if err != nil {
 			return err
 		}
+		if err := syncNoteRefs(ctx, q, id, md); err != nil {
+			return err
+		}
 		out, err = s.loadNote(ctx, q, id)
 		return err
 	})
@@ -222,6 +290,11 @@ func (s *Server) UpdateNote(ctx context.Context, r UpdateNoteRequestObject) (Upd
 				}
 				return &httpError{status: http.StatusConflict, title: "Catatan sudah berubah",
 					detail: fmt.Sprintf("versi sekarang %d, versi yang dikirim %d", cur.Version, b.Version)}
+			}
+			if b.ContentMd != nil {
+				if err := syncNoteRefs(ctx, q, r.Id, *b.ContentMd); err != nil {
+					return err
+				}
 			}
 		}
 		var err error
