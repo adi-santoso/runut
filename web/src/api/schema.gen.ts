@@ -657,6 +657,23 @@ export interface paths {
         patch: operations["updateNote"];
         trace?: never;
     };
+    "/notes/{id}/append": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tambahkan Markdown di akhir isi catatan tanpa menghapus blok editor */
+        post: operations["appendNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notes/{id}/move": {
         parameters: {
             query?: never;
@@ -1435,6 +1452,8 @@ export interface components {
                 [key: string]: unknown;
             }[] | null;
             content_md: string;
+            /** @description Markdown tambahan yang belum dimasukkan ke blok editor */
+            md_appendix: string;
             /** @description Naik 1 tiap perubahan; dipakai di PATCH */
             version: number;
             /** @enum {string} */
@@ -1473,6 +1492,8 @@ export interface components {
         NotePatch: {
             /** @description Versi catatan yang diubah (409 bila sudah berbeda) */
             version: number;
+            /** @description Kosongkan appendix setelah isinya sudah dimasukkan ke content klien */
+            merge_appendix?: boolean;
             title?: string;
             /** @description Emoji; string kosong menghapus ikon */
             icon?: string;
@@ -1489,6 +1510,15 @@ export interface components {
             project_id?: number | null;
             /** @enum {string} */
             source?: "web" | "api" | "claude";
+        };
+        NoteAppend: {
+            /** @description Markdown yang ditambahkan di akhir */
+            content_md: string;
+            /**
+             * @default api
+             * @enum {string}
+             */
+            source: "web" | "api" | "claude";
         };
         NoteMove: {
             /**
@@ -2782,7 +2812,10 @@ export interface operations {
     };
     listNotes: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filter project; leluhur yang punya turunan cocok tetap disertakan */
+                project_id?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2895,6 +2928,33 @@ export interface operations {
                 };
             };
             409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    appendNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteAppend"];
+            };
+        };
+        responses: {
+            /** @description Catatan dengan isi tambahan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
             default: components["responses"]["Problem"];
         };
     };

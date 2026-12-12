@@ -219,7 +219,7 @@ func toNote(r store.GetNoteRow, ancestors []store.NoteAncestorsRow) (Note, error
 	return Note{
 		Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon, ProjectId: r.ProjectID,
 		UpdatedAt: r.UpdatedAt, HasChildren: r.HasChildren, Snippet: notes.Snippet(r.ContentText, snippetLen),
-		Content: content, ContentMd: r.ContentMd, Version: int(r.Version), Source: NoteSource(r.Source),
+		Content: content, ContentMd: r.ContentMd, MdAppendix: r.MdAppendix, Version: int(r.Version), Source: NoteSource(r.Source),
 		CreatedAt: r.CreatedAt,
 		Breadcrumbs: mapSlice(ancestors, func(a store.NoteAncestorsRow) NoteBreadcrumb {
 			return NoteBreadcrumb{Id: a.ID, Title: a.Title, Icon: a.Icon}

@@ -410,6 +410,7 @@ type Note struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	DeletedAt   *time.Time
+	MdAppendix  string
 }
 
 type NoteRef struct {

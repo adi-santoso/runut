@@ -46,8 +46,8 @@ func (n NullableInt64) MarshalJSON() ([]byte, error) {
 
 // ---------- baca ----------
 
-func (s *Server) noteTree(ctx context.Context, q *store.Queries) (NoteList, error) {
-	rows, err := q.ListNotes(ctx)
+func (s *Server) noteTree(ctx context.Context, q *store.Queries, projectID *int64) (NoteList, error) {
+	rows, err := q.ListNotes(ctx, projectID)
 	if err != nil {
 		return NoteList{}, err
 	}
@@ -86,6 +86,8 @@ func syncNoteRefs(ctx context.Context, q *store.Queries, noteID int64, md string
 	}
 	return nil
 }
+
+func noteValuePtr[T any](v T) *T { return &v }
 
 func toBacklinkSummary(r store.ListNoteBacklinksRow) NoteSummary {
 	return NoteSummary{Id: r.ID, ParentId: r.ParentID, Position: r.Position, Title: r.Title, Icon: r.Icon,
@@ -132,8 +134,11 @@ func (s *Server) ListNoteBacklinks(ctx context.Context, r ListNoteBacklinksReque
 	return ListNoteBacklinks200JSONResponse(mapSlice(rows, toBacklinkSummary)), nil
 }
 
-func (s *Server) ListNotes(ctx context.Context, _ ListNotesRequestObject) (ListNotesResponseObject, error) {
-	out, err := s.noteTree(ctx, s.q())
+func (s *Server) ListNotes(ctx context.Context, r ListNotesRequestObject) (ListNotesResponseObject, error) {
+	if r.Params.ProjectId != nil && *r.Params.ProjectId < 1 {
+		return nil, badRequest("project_id harus positif")
+	}
+	out, err := s.noteTree(ctx, s.q(), r.Params.ProjectId)
 	if err != nil {
 		return nil, err
 	}
@@ -214,10 +219,18 @@ func (s *Server) CreateNote(ctx context.Context, r CreateNoteRequestObject) (Cre
 	}
 	md := deref(b.ContentMd)
 	icon := emptyToNil(b.Icon)
+	var projectID *int64
 	var out Note
 	err := s.inTx(ctx, func(q *store.Queries) error {
 		if err := s.requireParent(ctx, q, b.ParentId); err != nil {
 			return err
+		}
+		if b.ParentId != nil {
+			parent, err := q.GetNote(ctx, *b.ParentId)
+			if err != nil {
+				return err
+			}
+			projectID = parent.ProjectID
 		}
 		pos, err := insertPosition(ctx, q, b.ParentId, 0, b.AfterId, false)
 		if err != nil {
@@ -225,7 +238,7 @@ func (s *Server) CreateNote(ctx context.Context, r CreateNoteRequestObject) (Cre
 		}
 		id, err := q.InsertNote(ctx, store.InsertNoteParams{
 			ParentID: b.ParentId, Position: pos, Title: strings.TrimSpace(deref(b.Title)), Icon: icon,
-			ContentMd: md, ContentText: notes.MarkdownToText(md), Source: source,
+			ContentMd: md, ContentText: notes.MarkdownToText(md), Source: source, ProjectID: projectID,
 		})
 		if err != nil {
 			return err
@@ -242,6 +255,56 @@ func (s *Server) CreateNote(ctx context.Context, r CreateNoteRequestObject) (Cre
 	return CreateNote201JSONResponse(out), nil
 }
 
+func appendMarkdown(base, extra string) string {
+	base, extra = strings.TrimRight(base, "\n"), strings.TrimLeft(extra, "\n")
+	if base == "" {
+		return extra
+	}
+	if extra == "" {
+		return base
+	}
+	return base + "\n\n" + extra
+}
+
+func (s *Server) AppendNote(ctx context.Context, r AppendNoteRequestObject) (AppendNoteResponseObject, error) {
+	b := r.Body
+	if b == nil || strings.TrimSpace(b.ContentMd) == "" {
+		return nil, badRequest("content_md wajib diisi")
+	}
+	source := store.EntrySourceApi
+	if b.Source != nil {
+		source = store.EntrySource(*b.Source)
+	}
+	var out Note
+	err := s.inTx(ctx, func(q *store.Queries) error {
+		current, err := q.GetNoteForUpdate(ctx, r.Id)
+		if err != nil {
+			return err
+		}
+		contentMd := appendMarkdown(current.ContentMd, b.ContentMd)
+		appendix := appendMarkdown(current.MdAppendix, b.ContentMd)
+		rows, err := q.UpdateNote(ctx, store.UpdateNoteParams{
+			ID: r.Id, Version: current.Version, ContentMd: &contentMd,
+			ContentText: noteValuePtr(notes.MarkdownToText(contentMd)), SetAppendix: true, MdAppendix: &appendix, Source: &source,
+		})
+		if err != nil {
+			return err
+		}
+		if rows == 0 {
+			return &httpError{status: http.StatusConflict, title: "Catatan sudah berubah", detail: "silakan muat versi terbaru"}
+		}
+		if err := syncNoteRefs(ctx, q, r.Id, contentMd); err != nil {
+			return err
+		}
+		out, err = s.loadNote(ctx, q, r.Id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return AppendNote200JSONResponse(out), nil
+}
+
 func (s *Server) UpdateNote(ctx context.Context, r UpdateNoteRequestObject) (UpdateNoteResponseObject, error) {
 	b := r.Body
 	if b.Version < 1 {
@@ -253,7 +316,11 @@ func (s *Server) UpdateNote(ctx context.Context, r UpdateNoteRequestObject) (Upd
 	if b.ContentText != nil && b.Content == nil {
 		return nil, badRequest("content_text hanya dipakai bersama content; untuk tulisan Markdown cukup kirim content_md")
 	}
-	p := store.UpdateNoteParams{ID: r.Id, Version: int32(b.Version), Title: trimPtr(b.Title), ContentMd: b.ContentMd}
+	p := store.UpdateNoteParams{ID: r.Id, Version: int32(b.Version), Title: trimPtr(b.Title)}
+	mergeAppendix := b.MergeAppendix != nil && *b.MergeAppendix
+	if mergeAppendix && b.Content == nil {
+		return nil, badRequest("merge_appendix hanya berlaku bersama content blok")
+	}
 	switch {
 	case b.Content != nil:
 		raw, err := json.Marshal(*b.Content)
@@ -275,25 +342,42 @@ func (s *Server) UpdateNote(ctx context.Context, r UpdateNoteRequestObject) (Upd
 		src := store.EntrySource(*b.Source)
 		p.Source = &src
 	}
-	changes := p.Title != nil || p.SetIcon || p.SetContent || p.SetProject
+	changes := p.Title != nil || p.SetIcon || p.SetContent || p.SetProject || p.SetAppendix
 
 	var out Note
 	err := s.inTx(ctx, func(q *store.Queries) error {
 		if changes {
+			cur, err := q.GetNoteForUpdate(ctx, r.Id)
+			if err != nil {
+				return err
+			}
+			if int(cur.Version) != b.Version {
+				return &httpError{status: http.StatusConflict, title: "Catatan sudah berubah",
+					detail: fmt.Sprintf("versi sekarang %d, versi yang dikirim %d", cur.Version, b.Version)}
+			}
+			if b.ContentMd != nil {
+				md := *b.ContentMd
+				if cur.MdAppendix != "" && !mergeAppendix {
+					md = appendMarkdown(md, cur.MdAppendix)
+					text := notes.MarkdownToText(md)
+					p.ContentText = &text
+				}
+				p.ContentMd = &md
+			}
+			if mergeAppendix {
+				p.SetAppendix = true
+				p.MdAppendix = noteValuePtr("")
+			}
 			n, err := q.UpdateNote(ctx, p)
 			if err != nil {
 				return err
 			}
 			if n == 0 {
-				cur, err := q.GetNote(ctx, r.Id)
-				if err != nil {
-					return err // tidak ada / di sampah → 404
-				}
 				return &httpError{status: http.StatusConflict, title: "Catatan sudah berubah",
 					detail: fmt.Sprintf("versi sekarang %d, versi yang dikirim %d", cur.Version, b.Version)}
 			}
-			if b.ContentMd != nil {
-				if err := syncNoteRefs(ctx, q, r.Id, *b.ContentMd); err != nil {
+			if p.ContentMd != nil {
+				if err := syncNoteRefs(ctx, q, r.Id, *p.ContentMd); err != nil {
 					return err
 				}
 			}
@@ -351,7 +435,7 @@ func (s *Server) MoveNote(ctx context.Context, r MoveNoteRequestObject) (MoveNot
 			}
 			return err
 		}
-		out, err = s.noteTree(ctx, q)
+		out, err = s.noteTree(ctx, q, nil)
 		return err
 	})
 	if err != nil {

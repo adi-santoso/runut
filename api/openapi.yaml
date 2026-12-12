@@ -770,6 +770,8 @@ paths:
       operationId: listNotes
       tags: [catatan]
       summary: Pohon Catatan — semua catatan aktif tanpa isi (urut induk, lalu posisi)
+      parameters:
+        - { name: project_id, in: query, schema: { type: integer, format: int64, minimum: 1 }, description: Filter project; leluhur yang punya turunan cocok tetap disertakan }
       responses:
         "200":
           description: OK
@@ -807,6 +809,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Note" }
         default: { $ref: "#/components/responses/Problem" }
+
     patch:
       operationId: updateNote
       tags: [catatan]
@@ -839,6 +842,25 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
         "204": { description: Dipindah ke sampah }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /notes/{id}/append:
+    post:
+      operationId: appendNote
+      tags: [catatan]
+      summary: Tambahkan Markdown di akhir isi catatan tanpa menghapus blok editor
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteAppend" }
+      responses:
+        "200":
+          description: Catatan dengan isi tambahan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
         default: { $ref: "#/components/responses/Problem" }
 
   /notes/{id}/move:
@@ -1615,7 +1637,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/NoteSummary"
         - type: object
-          required: [content, content_md, version, source, created_at, breadcrumbs, backlinks]
+          required: [content, content_md, md_appendix, version, source, created_at, breadcrumbs, backlinks]
           properties:
             content:
               type: array
@@ -1623,6 +1645,7 @@ components:
               description: Blok editor (JSON bebas). Null bila isi hanya berasal dari Markdown (tulisan API).
               items: { type: object, additionalProperties: true }
             content_md: { type: string }
+            md_appendix: { type: string, description: Markdown tambahan yang belum dimasukkan ke blok editor }
             version: { type: integer, description: Naik 1 tiap perubahan; dipakai di PATCH }
             source: { type: string, enum: [web, api, claude, import] }
             created_at: { type: string, format: date-time }
@@ -1656,6 +1679,7 @@ components:
       required: [version]
       properties:
         version: { type: integer, description: Versi catatan yang diubah (409 bila sudah berbeda) }
+        merge_appendix: { type: boolean, description: Kosongkan appendix setelah isinya sudah dimasukkan ke content klien }
         title: { type: string }
         icon: { type: string, description: Emoji; string kosong menghapus ikon }
         content:
@@ -1672,6 +1696,13 @@ components:
           x-go-type: NullableInt64
           x-go-type-skip-optional-pointer: true
         source: { type: string, enum: [web, api, claude] }
+
+    NoteAppend:
+      type: object
+      required: [content_md]
+      properties:
+        content_md: { type: string, minLength: 1, description: Markdown yang ditambahkan di akhir }
+        source: { type: string, enum: [web, api, claude], default: api }
 
     NoteMove:
       type: object

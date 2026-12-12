@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"catatanku/internal/notes"
 	"catatanku/internal/store"
 	"catatanku/internal/trash"
 
@@ -98,6 +99,149 @@ func TestNoteRefsTersinkronSaatBuatDanUbah(t *testing.T) {
 	}
 	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM note_refs WHERE note_id=$1 AND kind='pull_request' AND ref_id=43`, n.Id).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("refs setelah patch = %d, err=%v; respons=%+v", count, err, updated)
+	}
+}
+
+func TestAppendNoteMenjagaKontenRefsDanVersi(t *testing.T) {
+	s := noteTestServer(t)
+	ctx := context.Background()
+	n := s.testCreate(t, "[UJI-TES] appendix blocks", nil)
+	base := "Isi asli"
+	text := base
+	blocks := []map[string]interface{}{{"type": "paragraph", "content": []interface{}{map[string]interface{}{"type": "text", "text": base}}}}
+	updated, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: n.Version, Content: &blocks, ContentMd: &base, ContentText: &text}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n = Note(updated.(UpdateNote200JSONResponse))
+	part1 := "## Tambahan A\n\n[keputusan](catatanku://decision/9234567)"
+	first, err := s.AppendNote(ctx, AppendNoteRequestObject{Id: n.Id, Body: &NoteAppend{ContentMd: part1, Source: ptr(NoteAppendSourceClaude)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n = Note(first.(AppendNote200JSONResponse))
+	if n.Version != 3 || n.Content == nil || len(*n.Content) != 1 || n.MdAppendix != part1 || !strings.Contains(n.ContentMd, part1) || !strings.Contains(n.Snippet, "Isi asli") {
+		t.Fatalf("hasil append pertama tidak sesuai: %+v", n)
+	}
+	part2 := "Baris tambahan B"
+	second, err := s.AppendNote(ctx, AppendNoteRequestObject{Id: n.Id, Body: &NoteAppend{ContentMd: part2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n = Note(second.(AppendNote200JSONResponse))
+	if n.Version != 4 || !strings.Contains(n.MdAppendix, part1) || !strings.HasSuffix(n.MdAppendix, part2) {
+		t.Fatalf("append kedua tidak berurutan: %+v", n)
+	}
+	third, err := s.AppendNote(ctx, AppendNoteRequestObject{Id: n.Id, Body: &NoteAppend{ContentMd: part2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n = Note(third.(AppendNote200JSONResponse))
+	if n.Version != 5 || strings.Count(n.MdAppendix, part2) != 2 || strings.Count(n.ContentMd, part2) != 2 {
+		t.Fatalf("append berulang harus dipertahankan persis: %+v", n)
+	}
+	backlinks, err := s.ListNoteBacklinks(ctx, ListNoteBacklinksRequestObject{Params: ListNoteBacklinksParams{Kind: MentionKindDecision, Id: 9234567}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := backlinks.(ListNoteBacklinks200JSONResponse); len(got) != 1 || got[0].Id != n.Id {
+		t.Fatalf("refs dari append tidak tersinkron: %+v", got)
+	}
+
+	mdOnly := "Markdown dari API"
+	created, err := s.CreateNote(ctx, CreateNoteRequestObject{Body: &NoteCreate{Title: ptr("[UJI-TES] appendix null blocks"), ContentMd: &mdOnly}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	markdownNote := Note(created.(CreateNote201JSONResponse))
+	appended, err := s.AppendNote(ctx, AppendNoteRequestObject{Id: markdownNote.Id, Body: &NoteAppend{ContentMd: "Catatan API"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := Note(appended.(AppendNote200JSONResponse)); got.Content != nil || got.MdAppendix != "Catatan API" || !strings.Contains(got.ContentMd, mdOnly) {
+		t.Fatalf("append mengubah representasi null content: %+v", got)
+	}
+}
+
+func TestPatchMenjagaAtauMenggabungAppendixSecaraAtomik(t *testing.T) {
+	s := noteTestServer(t)
+	ctx := context.Background()
+	n := s.testCreate(t, "[UJI-TES] patch appendix", nil)
+	app, err := s.AppendNote(ctx, AppendNoteRequestObject{Id: n.Id, Body: &NoteAppend{ContentMd: "Dari Claude"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n = Note(app.(AppendNote200JSONResponse))
+	base := "Isi lokal baru"
+	clientText := "Isi lokal baru"
+	blocks := []map[string]interface{}{{"type": "paragraph"}}
+	patched, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: n.Version, Content: &blocks, ContentMd: &base, ContentText: &clientText}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n = Note(patched.(UpdateNote200JSONResponse))
+	if n.MdAppendix != "Dari Claude" || !strings.Contains(n.ContentMd, "Isi lokal baru\n\nDari Claude") || !strings.Contains(n.Snippet, "Dari Claude") {
+		t.Fatalf("PATCH menimpa appendix: %+v", n)
+	}
+	mergedMD := appendMarkdown(base, n.MdAppendix)
+	mergedText := notes.MarkdownToText(mergedMD)
+	staleVersion := n.Version - 1
+	merge := true
+	_, err = s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: staleVersion, Content: &blocks, ContentMd: &mergedMD, ContentText: &mergedText, MergeAppendix: &merge}})
+	if statusOf(err) != http.StatusConflict {
+		t.Fatalf("PATCH merge berversi lama = %v, mau 409", err)
+	}
+	now, err := s.GetNote(ctx, GetNoteRequestObject{Id: n.Id})
+	if err != nil || Note(now.(GetNote200JSONResponse)).MdAppendix != "Dari Claude" {
+		t.Fatalf("409 seharusnya menjaga appendix: %+v, %v", now, err)
+	}
+	n = Note(now.(GetNote200JSONResponse))
+	merged, err := s.UpdateNote(ctx, UpdateNoteRequestObject{Id: n.Id, Body: &NotePatch{Version: n.Version, Content: &blocks, ContentMd: &mergedMD, ContentText: &mergedText, MergeAppendix: &merge}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n = Note(merged.(UpdateNote200JSONResponse))
+	stored, readErr := s.q().GetNote(ctx, n.Id)
+	if n.MdAppendix != "" || n.ContentMd != mergedMD || readErr != nil || stored.ContentText != mergedText {
+		t.Fatalf("merge appendix gagal / terduplikasi: %+v", n)
+	}
+}
+
+func TestNoteProjectDiwariskanDanFilterMempertahankanInduk(t *testing.T) {
+	s := noteTestServer(t)
+	ctx := context.Background()
+	createdProject, err := s.CreateProject(ctx, CreateProjectRequestObject{Body: &ProjectInput{Name: "[UJI-TES] Catatan filter " + time.Now().Format("150405.000")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := Project(createdProject.(CreateProject201JSONResponse))
+	projectID := project.Id
+	t.Cleanup(func() {
+		archived := true
+		_, _ = s.UpdateProject(ctx, UpdateProjectRequestObject{Id: projectID, Body: &ProjectPatch{Archived: &archived}})
+	})
+	root := s.testCreate(t, "[UJI-TES] project root", nil)
+	title := root.Title
+	_, err = s.UpdateNote(ctx, UpdateNoteRequestObject{Id: root.Id, Body: &NotePatch{Version: root.Version, Title: &title, ProjectId: NullableInt64{Set: true, Value: &projectID}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := s.testCreate(t, "[UJI-TES] inherited project", &root.Id)
+	if child.ProjectId == nil || *child.ProjectId != projectID {
+		t.Fatalf("project anak tidak diwariskan: %+v", child.ProjectId)
+	}
+	other := s.testCreate(t, "[UJI-TES] project unrelated", nil)
+	filtered, err := s.ListNotes(ctx, ListNotesRequestObject{Params: ListNotesParams{ProjectId: &projectID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := filtered.(ListNotes200JSONResponse).Items
+	seen := map[int64]bool{}
+	for _, item := range items {
+		seen[item.Id] = true
+	}
+	if !seen[root.Id] || !seen[child.Id] || seen[other.Id] {
+		t.Fatalf("filter project tidak mengikutkan induk & anak: %+v", items)
 	}
 }
 

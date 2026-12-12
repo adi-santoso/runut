@@ -23,7 +23,7 @@ func (q *Queries) DetachNoteFromTrashedParent(ctx context.Context, id int64) err
 }
 
 const getNote = `-- name: GetNote :one
-SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at,
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix,
        EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children
 FROM notes n
 WHERE n.id = $1 AND n.deleted_at IS NULL
@@ -44,6 +44,7 @@ type GetNoteRow struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	DeletedAt   *time.Time
+	MdAppendix  string
 	HasChildren bool
 }
 
@@ -65,14 +66,66 @@ func (q *Queries) GetNote(ctx context.Context, id int64) (GetNoteRow, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.MdAppendix,
+		&i.HasChildren,
+	)
+	return i, err
+}
+
+const getNoteForUpdate = `-- name: GetNoteForUpdate :one
+SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.content, n.content_md, n.content_text, n.project_id, n.version, n.source, n.created_at, n.updated_at, n.deleted_at, n.md_appendix,
+       EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children
+FROM notes n
+WHERE n.id = $1 AND n.deleted_at IS NULL
+FOR UPDATE
+`
+
+type GetNoteForUpdateRow struct {
+	ID          int64
+	ParentID    *int64
+	Position    float64
+	Title       string
+	Icon        *string
+	Content     []byte
+	ContentMd   string
+	ContentText string
+	ProjectID   *int64
+	Version     int32
+	Source      EntrySource
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+	MdAppendix  string
+	HasChildren bool
+}
+
+func (q *Queries) GetNoteForUpdate(ctx context.Context, id int64) (GetNoteForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getNoteForUpdate, id)
+	var i GetNoteForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Position,
+		&i.Title,
+		&i.Icon,
+		&i.Content,
+		&i.ContentMd,
+		&i.ContentText,
+		&i.ProjectID,
+		&i.Version,
+		&i.Source,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.MdAppendix,
 		&i.HasChildren,
 	)
 	return i, err
 }
 
 const insertNote = `-- name: InsertNote :one
-INSERT INTO notes (parent_id, position, title, icon, content_md, content_text, source)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO notes (parent_id, position, title, icon, content_md, content_text, source, project_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING id
 `
 
@@ -84,6 +137,7 @@ type InsertNoteParams struct {
 	ContentMd   string
 	ContentText string
 	Source      EntrySource
+	ProjectID   *int64
 }
 
 func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (int64, error) {
@@ -95,6 +149,7 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (int64, 
 		arg.ContentMd,
 		arg.ContentText,
 		arg.Source,
+		arg.ProjectID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -323,11 +378,20 @@ func (q *Queries) ListNoteSiblings(ctx context.Context, arg ListNoteSiblingsPara
 }
 
 const listNotes = `-- name: ListNotes :many
+WITH RECURSIVE visible AS (
+    SELECT n.id, n.parent_id FROM notes n
+    WHERE $1::bigint IS NOT NULL
+      AND n.project_id = $1::bigint AND n.deleted_at IS NULL
+    UNION
+    SELECT p.id, p.parent_id FROM notes p JOIN visible v ON v.parent_id = p.id
+    WHERE p.deleted_at IS NULL
+)
 SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.project_id, n.updated_at,
        EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children,
        left(n.content_text, 1000)::text AS snippet_src
 FROM notes n
 WHERE n.deleted_at IS NULL
+  AND ($1::bigint IS NULL OR n.id IN (SELECT id FROM visible))
 ORDER BY n.parent_id NULLS FIRST, n.position, n.id
 `
 
@@ -344,8 +408,8 @@ type ListNotesRow struct {
 }
 
 // Semua catatan aktif untuk pohon; snippet_src = awal teks polos (dipotong di Go).
-func (q *Queries) ListNotes(ctx context.Context) ([]ListNotesRow, error) {
-	rows, err := q.db.Query(ctx, listNotes)
+func (q *Queries) ListNotes(ctx context.Context, projectID *int64) ([]ListNotesRow, error) {
+	rows, err := q.db.Query(ctx, listNotes, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -560,11 +624,12 @@ UPDATE notes SET
     content      = CASE WHEN $4::bool THEN $5::jsonb ELSE content END,
     content_md   = coalesce($6::text, content_md),
     content_text = coalesce($7::text, content_text),
-    project_id   = CASE WHEN $8::bool THEN $9::bigint ELSE project_id END,
-    source       = coalesce($10::entry_source, source),
+    md_appendix  = CASE WHEN $8::bool THEN $9::text ELSE md_appendix END,
+    project_id   = CASE WHEN $10::bool THEN $11::bigint ELSE project_id END,
+    source       = coalesce($12::entry_source, source),
     version      = version + 1,
     updated_at   = now()
-WHERE id = $11::bigint AND version = $12::int AND deleted_at IS NULL
+WHERE id = $13::bigint AND version = $14::int AND deleted_at IS NULL
 `
 
 type UpdateNoteParams struct {
@@ -575,6 +640,8 @@ type UpdateNoteParams struct {
 	Content     []byte
 	ContentMd   *string
 	ContentText *string
+	SetAppendix bool
+	MdAppendix  *string
 	SetProject  bool
 	ProjectID   *int64
 	Source      *EntrySource
@@ -592,6 +659,8 @@ func (q *Queries) UpdateNote(ctx context.Context, arg UpdateNoteParams) (int64, 
 		arg.Content,
 		arg.ContentMd,
 		arg.ContentText,
+		arg.SetAppendix,
+		arg.MdAppendix,
 		arg.SetProject,
 		arg.ProjectID,
 		arg.Source,

@@ -1,10 +1,19 @@
 -- name: ListNotes :many
 -- Semua catatan aktif untuk pohon; snippet_src = awal teks polos (dipotong di Go).
+WITH RECURSIVE visible AS (
+    SELECT n.id, n.parent_id FROM notes n
+    WHERE sqlc.narg(project_id)::bigint IS NOT NULL
+      AND n.project_id = sqlc.narg(project_id)::bigint AND n.deleted_at IS NULL
+    UNION
+    SELECT p.id, p.parent_id FROM notes p JOIN visible v ON v.parent_id = p.id
+    WHERE p.deleted_at IS NULL
+)
 SELECT n.id, n.parent_id, n.position, n.title, n.icon, n.project_id, n.updated_at,
        EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children,
        left(n.content_text, 1000)::text AS snippet_src
 FROM notes n
 WHERE n.deleted_at IS NULL
+  AND (sqlc.narg(project_id)::bigint IS NULL OR n.id IN (SELECT id FROM visible))
 ORDER BY n.parent_id NULLS FIRST, n.position, n.id;
 
 -- name: GetNote :one
@@ -12,6 +21,13 @@ SELECT n.*,
        EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children
 FROM notes n
 WHERE n.id = $1 AND n.deleted_at IS NULL;
+
+-- name: GetNoteForUpdate :one
+SELECT n.*,
+       EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS has_children
+FROM notes n
+WHERE n.id = $1 AND n.deleted_at IS NULL
+FOR UPDATE;
 
 -- name: ReplaceNoteRefs :exec
 DELETE FROM note_refs WHERE note_id = $1;
@@ -91,8 +107,8 @@ WHERE deleted_at IS NULL
 ORDER BY position, id;
 
 -- name: InsertNote :one
-INSERT INTO notes (parent_id, position, title, icon, content_md, content_text, source)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO notes (parent_id, position, title, icon, content_md, content_text, source, project_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING id;
 
 -- name: UpdateNote :execrows
@@ -103,6 +119,7 @@ UPDATE notes SET
     content      = CASE WHEN sqlc.arg(set_content)::bool THEN sqlc.narg(content)::jsonb ELSE content END,
     content_md   = coalesce(sqlc.narg(content_md)::text, content_md),
     content_text = coalesce(sqlc.narg(content_text)::text, content_text),
+    md_appendix  = CASE WHEN sqlc.arg(set_appendix)::bool THEN sqlc.narg(md_appendix)::text ELSE md_appendix END,
     project_id   = CASE WHEN sqlc.arg(set_project)::bool THEN sqlc.narg(project_id)::bigint ELSE project_id END,
     source       = coalesce(sqlc.narg(source)::entry_source, source),
     version      = version + 1,
