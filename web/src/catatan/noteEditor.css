@@ -111,6 +111,66 @@
 }
 
 .note-editor-theme .bn-editor [data-content-type='table'] th { background: rgb(var(--sunken)); }
+.note-editor-theme .bn-editor [data-content-type='table'] {
+  flex-direction: column;
+  min-width: 0;
+}
+/* BlockNote menetapkan width: auto !important untuk tabel compact. */
+.note-editor-theme .bn-editor [data-content-type='table'][data-fill-space='true'] table {
+  width: 100% !important;
+}
+.note-table-modes {
+  display: flex;
+  order: -1;
+  align-self: flex-start;
+  margin: 0 0 .25rem 9px;
+  padding: 2px;
+  border-radius: .5rem;
+  background: rgb(var(--sunken));
+  user-select: none;
+}
+.note-history-preview .note-table-modes,
+.bn-editor[contenteditable='false'] .note-table-modes { display: none; }
+.note-table-modes button {
+  padding: .2rem .55rem;
+  border-radius: .375rem;
+  color: rgb(var(--muted));
+  font: 500 .75rem/1.5 var(--font-sans);
+  cursor: pointer;
+}
+.note-table-modes button:hover { color: rgb(var(--ink)); }
+.note-table-modes button[aria-pressed='true'] {
+  background: rgb(var(--surface));
+  color: rgb(var(--accent));
+  box-shadow: 0 1px 3px rgb(var(--ink) / .1);
+}
+.note-copyable {
+  padding: .1em 0 .1em .32em;
+  border-radius: .35em;
+  background: rgb(var(--accent) / .09);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: .9em;
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+}
+.note-copyable button {
+  display: inline-grid;
+  place-items: center;
+  margin-inline-start: .2em;
+  width: 1.5rem;
+  height: 1.5rem;
+  vertical-align: middle;
+  border-radius: .35rem;
+  color: rgb(var(--accent));
+  cursor: pointer;
+}
+.note-copyable button:hover { background: rgb(var(--accent) / .12); }
+.note-copyable button[data-status='copied'] { color: rgb(var(--ok)); }
+.note-copyable button[data-status='failed'] { color: rgb(var(--bad)); }
+.note-copyable button:focus-visible, .note-table-modes button:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 1px;
+}
 .note-editor-theme .bn-editor .selectedCell::after { background: rgb(var(--accent) / .16); }
 
 .note-editor-theme .bn-editor [data-content-type='checkListItem'] input {

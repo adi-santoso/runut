@@ -4,11 +4,12 @@ import { CheckSquare } from 'lucide-react'
 import { filterSuggestionItems, type BlockNoteEditor, type PartialBlock } from '@blocknote/core'
 import { SideMenuExtension } from '@blocknote/core/extensions'
 import { useBlockNoteEditor, useExtensionState, useComponentsContext, getDefaultReactSlashMenuItems, SuggestionMenuController } from '@blocknote/react'
-import { FormattingToolbar, FormattingToolbarController, SideMenu, SideMenuController, AddBlockButton, DragHandleButton, DragHandleMenu, RemoveBlockItem, BlockColorsItem } from '@blocknote/react'
+import { FormattingToolbar, FormattingToolbarController, getFormattingToolbarItems, SideMenu, SideMenuController, AddBlockButton, DragHandleButton, DragHandleMenu, RemoveBlockItem, BlockColorsItem } from '@blocknote/react'
 import { api, unwrap, type Activity, type ActivityInput } from '@/api/client'
 import { todayISO } from '@/lib'
 import { useMeta } from '@/api/hooks'
 import { noteMentionSchema } from './NoteMention'
+import { CopyableStyleButton } from './CopyableText'
 import { noteSlashTitles } from './noteEditorId'
 
 type Editor = BlockNoteEditor<typeof noteMentionSchema.blockSchema, typeof noteMentionSchema.inlineContentSchema, typeof noteMentionSchema.styleSchema>
@@ -162,7 +163,13 @@ function TodoAction({ callbacks, onMessage, className = '', blockId }: { callbac
 
 function CustomFormattingToolbar() {
   const callbacks = useNoteTodoContext()
-  return <div className="note-todo-toolbar-wrap"><FormattingToolbar /><TodoAction callbacks={callbacks} onMessage={callbacks.onError} className="note-todo-toolbar-action" /></div>
+  return <div className="note-todo-toolbar-wrap">
+    <FormattingToolbar>
+      <CopyableStyleButton />
+      {getFormattingToolbarItems()}
+    </FormattingToolbar>
+    <TodoAction callbacks={callbacks} onMessage={callbacks.onError} className="note-todo-toolbar-action" />
+  </div>
 }
 
 function TodoDragHandleMenu() {

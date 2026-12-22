@@ -152,6 +152,16 @@ function Breadcrumbs({ note, title, tree }: { note: Note; title: string; tree: N
   )
 }
 
+const widthKey = (id: number) => 'runut.notes.width.' + id
+
+function isFullWidth(id: number) {
+  try {
+    return localStorage.getItem(widthKey(id)) !== 'reading'
+  } catch {
+    return true
+  }
+}
+
 function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
   note: Note; tree: NoteSummary[]; autoFocus: boolean; onDelete: () => void; onMessage: (message: string, undo?: () => void) => void
 }) {
@@ -164,6 +174,7 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
   const [resolving, setResolving] = useState(false)
   const [hasContent, setHasContent] = useState(() => Boolean(note.content_md.trim() || note.md_appendix.trim()))
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [fullWidth, setFullWidth] = useState(() => isFullWidth(note.id))
   const [restoreTarget, setRestoreTarget] = useState<NoteVersionSummary | null>(null)
   const [restoring, setRestoring] = useState(false)
   const titleRef = useRef<HTMLTextAreaElement>(null)
@@ -226,14 +237,27 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
     }
     adjust()
     let width = textarea.clientWidth
+    let frame = 0
     const observer = new ResizeObserver(() => {
       if (width === textarea.clientWidth) return
       width = textarea.clientWidth
-      adjust()
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(adjust)
     })
     observer.observe(textarea)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [save.title])
+
+  function toggleWidth() {
+    setFullWidth(!fullWidth)
+    try {
+      if (fullWidth) localStorage.setItem(widthKey(note.id), 'reading')
+      else localStorage.removeItem(widthKey(note.id))
+    } catch { /* Preferensi lebar hanya berlaku selama halaman terbuka. */ }
+  }
 
   async function resolve(overwrite: boolean) {
     setResolving(true)
@@ -296,9 +320,10 @@ function LoadedNote({ note, tree, autoFocus, onDelete, onMessage }: {
           className={`grid size-8 shrink-0 place-items-center rounded-lg transition-transform duration-(--dur-fast) hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent active:scale-90 ${note.pinned_at ? 'text-warn' : 'text-faint hover:text-ink'}`}>
           <Star className={`size-4 ${note.pinned_at ? 'fill-current' : ''}`} />
         </button>}
-        <NoteMenu id={note.id} title={save.title} tree={tree} markdown={save.markdown} onDelete={onDelete} onMessage={onMessage} isTemplate={note.is_template} isBuiltin={note.is_builtin} onHistory={() => setHistoryOpen(true)} />
+        <NoteMenu id={note.id} title={save.title} tree={tree} markdown={save.markdown} onDelete={onDelete} onMessage={onMessage} isTemplate={note.is_template} isBuiltin={note.is_builtin} onHistory={() => setHistoryOpen(true)}
+          fullWidth={fullWidth} onToggleWidth={toggleWidth} />
       </header>
-      <article className="note-page-width mx-auto animate-enter px-5 py-10 sm:px-9 sm:py-14">
+      <article className="note-page-width mx-auto animate-enter" data-full-width={fullWidth}>
         {save.phase === 'conflict' && (
           <div role="status" className="mb-5 space-y-2 rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm">
             <p className="font-medium">Catatan ini berubah di tempat lain</p>
@@ -394,7 +419,7 @@ export default function NoteDetail({ id, tree, autoFocus, onDelete, onMessage }:
   return (
     <div aria-label="Memuat catatan" aria-busy="true">
       <div className="h-12 border-b border-line" />
-      <div className="note-page-width mx-auto space-y-4 px-5 py-10 sm:px-9 sm:py-14">
+      <div className="note-page-width mx-auto space-y-4" data-full-width={isFullWidth(id)}>
         <div className="h-7 w-24 rounded bg-sunken" />
         <div className="h-12 w-2/3 rounded-lg bg-sunken" />
         <div className="mt-6 h-4 w-5/6 rounded bg-sunken" />

@@ -191,6 +191,9 @@ Sesuai mockup `mockup/dashboard-mockup.html`:
 
 - Halaman bersarang dengan ikon emoji, breadcrumb, pengurutan lewat drag, dan panel pohon.
 - Editor blok dengan simpan otomatis, resolusi konflik, dan konversi Markdown dari API.
+- Halaman memakai lebar penuh secara bawaan. Matikan **… → Lebar penuh** untuk membaca dalam kolom yang lebih sempit. Pilihan tersimpan per halaman di browser.
+- Pilih **Compact** atau **Fill space** di atas setiap tabel. Fill space mengisi lebar editor dan Compact mengembalikan ukuran kolom semula.
+- Sorot teks di paragraf atau sel tabel, pilih **Teks salin**, lalu klik ikon salin di samping teks. Pilih format yang sama lagi untuk melepasnya. Isinya tetap berupa teks biasa di catatan, riwayat, dan ekspor.
 - Buka dari pencarian global ⌘/, pulihkan lewat Sampah, salin tautan, dan ekspor Markdown.
 
 ### J2. Sebutan, todo, dan tambahan Markdown ✅

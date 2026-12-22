@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { Clipboard, Download, FolderInput, History, Link2, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Clipboard, Download, FolderInput, History, Link2, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { api, unwrap } from '@/api/client'
 import { Button, Dialog, ErrorText, inputCls } from '@/components/ui'
 import { noteTitle, subtreeIds, useNoteActions, type NoteSummary } from './hooks'
@@ -16,6 +16,8 @@ type Props = {
   isTemplate?: boolean
   isBuiltin?: boolean
   onHistory: () => void
+  fullWidth: boolean
+  onToggleWidth: () => void
 }
 
 function downloadMarkdown(title: string, markdown: string) {
@@ -28,7 +30,7 @@ function downloadMarkdown(title: string, markdown: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function NoteMenu({ id, title, tree, markdown, onDelete, onMessage, isTemplate = false, isBuiltin = false, onHistory }: Props) {
+export function NoteMenu({ id, title, tree, markdown, onDelete, onMessage, isTemplate = false, isBuiltin = false, onHistory, fullWidth, onToggleWidth }: Props) {
   const [moving, setMoving] = useState(false)
   const [filter, setFilter] = useState('')
   const { move } = useNoteActions()
@@ -126,6 +128,13 @@ export function NoteMenu({ id, title, tree, markdown, onDelete, onMessage, isTem
           <MoreHorizontal className="h-4 w-4" />
         </summary>
         <div className="note-popover card absolute top-full right-0 z-20 mt-2 min-w-56 bg-surface p-1">
+          <Button variant="ghost" className={actions} role="switch" aria-checked={fullWidth} onClick={onToggleWidth}>
+            <ArrowLeftRight className="size-4" />Lebar penuh
+            <span aria-hidden="true" className={`ml-auto flex h-4 w-7 items-center rounded-full p-0.5 ${fullWidth ? 'bg-accent' : 'bg-faint'}`}>
+              <span className={`size-3 rounded-full bg-surface transition-transform ${fullWidth ? 'translate-x-3' : ''}`} />
+            </span>
+          </Button>
+          <hr className="mx-2 my-1 border-line" />
           <Button variant="ghost" className={actions} onClick={() => { close(); onHistory() }}>
             <History className="h-4 w-4" />Riwayat versi
           </Button>
