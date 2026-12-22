@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"catatanku/internal/notes"
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/notes"
+	"github.com/adi-santoso/runut/internal/store"
 
 	"github.com/jackc/pgx/v5"
 )

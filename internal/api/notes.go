@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"strings"
 
-	"catatanku/internal/notes"
-	"catatanku/internal/store"
-	"catatanku/internal/uploads"
+	"github.com/adi-santoso/runut/internal/notes"
+	"github.com/adi-santoso/runut/internal/store"
+	"github.com/adi-santoso/runut/internal/uploads"
 
 	"github.com/jackc/pgx/v5"
 )

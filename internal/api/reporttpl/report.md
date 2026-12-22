@@ -88,4 +88,4 @@
 {{- end}}
 
 ---
-_Dibuat oleh catatanku {{.Version}} · {{.Generated}}_
+_Dibuat oleh Runut {{.Version}} · {{.Generated}}_

@@ -1,4 +1,4 @@
-# catatanku — Rancangan Teknis (draft v0.1)
+# Runut — Rancangan Teknis (draft v0.1)
 
 Turunan dari [fitur.md](fitur.md). Kode fitur (A1, B2, …) merujuk ke dokumen itu.
 
@@ -11,7 +11,7 @@ Turunan dari [fitur.md](fitur.md). Kode fitur (A1, B2, …) merujuk ke dokumen i
           │  React SPA                     │
           └──────────────┬─────────────────┘
                          ▼  HTTP JSON  /api/v1  (OpenAPI)
- ┌──────────────────────────── catatanku (1 binary Go) ───────────────────────────┐
+ ┌──────────────────────────── ──Runut (1 binary Go)── ───────────────────────────┐
  │  HTTP router ─ handler (kode dari OpenAPI) ─ service ─ repository (sqlc)       │
  │  Penjadwal internal: sync GitHub · backup · pengingat · sprint · bersih sampah │
  │  File frontend hasil build di-embed (go:embed)                                 │
@@ -47,8 +47,8 @@ Turunan dari [fitur.md](fitur.md). Kode fitur (A1, B2, …) merujuk ke dokumen i
 ## 3. Struktur folder
 
 ```
-catatanku/                      ← repo git (baru di-init)
-├─ cmd/catatanku/               main: serve, install, uninstall, status, backup, import-xlsx
+runut/                          ← github.com/adi-santoso/runut
+├─ cmd/runut/                   main: serve, install, uninstall, status, backup, import-xlsx
 ├─ internal/
 │  ├─ api/                      handler (implementasi spec)
 │  ├─ service/                  logika: activity, decision, pr, sprint, report, stats
@@ -69,7 +69,7 @@ catatanku/                      ← repo git (baru di-init)
 ├─ AGENTS.md  Makefile  README.md
 ```
 
-Perintah `make`: `dev` (Go :7778 + Vite :5173 dengan proxy `/api`, memakai salinan DB `catatanku_dev`, scheduler mati; port & DB per worktree lewat `.dev/env` dari `dev-setup`), `dev-db`/`dev-db-reset`/`dev-db-drop` (`scripts/dev-db.sh`), `gen` (sqlc + oapi-codegen + tipe TS), `build` (web lalu binary ke `bin/catatanku`), `install` (build + pasang launchd), `test`.
+Perintah `make`: `dev` (Go :7778 + Vite :5173 dengan proxy `/api`, memakai salinan DB `catatanku_dev`, scheduler mati; port & DB per worktree lewat `.dev/env` dari `dev-setup`), `dev-db`/`dev-db-reset`/`dev-db-drop` (`scripts/dev-db.sh`), `gen` (sqlc + oapi-codegen + tipe TS), `build` (web lalu binary ke `bin/runut`), `install` (build + pasang launchd), `test`.
 
 ## 4. Skema database
 
@@ -201,7 +201,7 @@ Satu struktur data laporan → empat format:
 | Bersihkan sampah > 30 hari | harian |
 
 ### 6.6 Menjalankan sebagai service (A1)
-- `catatanku install` → salin binary ke `~/Konnco/catatanku/bin/`, tulis plist launchd (RunAtLoad + KeepAlive), log ke `~/Library/Logs/catatanku.log`.
+- `bin/runut install` mendaftarkan binary ke launchd (RunAtLoad + KeepAlive) dan menulis log ke `~/Library/Logs/runut.log`.
 - Saat start: tunggu PostgreSQL siap (retry), jalankan migrasi, lalu buka port `127.0.0.1:7777`.
 - Konfigurasi lewat env/plist: `DATABASE_URL=postgres:///catatanku?host=/tmp`, `PORT=7777`, `BACKUP_DIR`, `TZ=Asia/Jakarta`.
 
@@ -225,7 +225,7 @@ Halaman bersarang (pohon `parent_id`) dengan isi editor blok. Semua lewat API `t
 
 **Pencarian.** `GET /search` menyertakan `kind: note`: semua kata harus cocok di `title || content_text`; `date` = `updated_at::date`; `subtitle` = jalur leluhur ("Proyek › Wawawa") atau "Catatan" untuk akar. Catatan tanpa judul tampil sebagai "Tanpa judul".
 
-**Rujukan.** Markdown memakai `catatanku://jenis/id`. `note_refs` diperbarui dalam transaksi penulisan, sehingga tautan balik mengikuti isi terbaru. Saran mention membatasi hingga lima hasil per jenis.
+**Rujukan.** Markdown memakai `runut://jenis/id`. Format lama `catatanku://jenis/id` juga dikenali. `note_refs` diperbarui dalam transaksi penulisan, sehingga tautan balik mengikuti isi terbaru. Saran mention membatasi hingga lima hasil per jenis.
 
 **Lampiran.** `POST /uploads` menerima file hingga 25 MB dan menyimpan metadata serta objek lokal dengan ID SHA-256. `notes.cover` menyimpan preset atau ID gambar beserta posisi vertikal. Backup menyalin objek ke folder `uploads`. Pembersih menjaga objek yang masih muncul di catatan aktif, Sampah, appendix, atau riwayat versi.
 
@@ -234,7 +234,7 @@ Halaman bersarang (pohon `parent_id`) dengan isi editor blok. Semua lewat API `t
 **Riwayat versi.** `note_versions` menyimpan keadaan sebelum edit berkala, tulisan API, timpa konflik, dan pemulihan. Pemulihan memakai versi catatan aktif untuk deteksi konflik dan mengembalikan header `X-Undo-Version-Id`. Penjadwal menyimpan versi selama tujuh hari, mengurangi versi lama per hari, dan selalu mempertahankan 20 versi terbaru yang ada.
 
 ## 7. Migrasi dari Excel (H3)
-`catatanku import-xlsx arsip/work_logs_adi.xlsx`:
+`bin/runut import-xlsx arsip/work_logs_adi.xlsx`:
 1. Backup DB dulu.
 2. Master: project, kategori → tabel master; pemetaan repo dari URL PR.
 3. Log baris non-`PR Review` → `activities` (link ClickUp → `links`); baris `PR Review` dilewati (diturunkan dari PR).
@@ -256,7 +256,7 @@ Halaman bersarang (pohon `parent_id`) dengan isi editor blok. Semua lewat API `t
 
 ## 10. Keputusan kecil yang saya ambil (bisa diubah)
 - Port **7777**, hanya `127.0.0.1`, tanpa token.
-- Kode aplikasi tinggal di folder `catatanku` ini (di-init sebagai repo git). Sejak M4 Excel lama ada di `arsip/` (tidak di-commit) dan skill memakai API.
+- Kode aplikasi tersedia di repo `adi-santoso/runut`. Sejak M4 Excel lama ada di `arsip/` (tidak di-commit) dan skill memakai API.
 - `make dev` memakai port 7778 untuk API agar tidak bentrok dengan layanan di 7777, dan **salinan** database (`catatanku_dev`) dengan scheduler mati (`CATATANKU_SCHEDULER=off`), supaya migrasi branch & data uji tidak pernah menyentuh data asli.
 - `terminal-notifier` di-install lewat Homebrew untuk notifikasi yang bisa diklik.
 - Laporan HTML presentasi dibuat di backend (bukan di browser) supaya Claude juga bisa memintanya lewat API.

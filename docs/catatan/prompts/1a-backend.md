@@ -1,6 +1,6 @@
 # Prompt tahap 1A — Backend Catatan
 
-Kamu bekerja di repo **catatanku** (folder kerja saat ini). Sebelum menulis kode, baca seluruhnya:
+Kamu bekerja di repo **Runut** (folder kerja saat ini). Sebelum menulis kode, baca seluruhnya:
 `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md` (terutama §Model data), lalu file yang menjadi contoh pola:
 `api/openapi.yaml`, `internal/api/records.go`, `internal/api/views.go`, `internal/store/queries/*.sql`,
 `internal/store/migrations/00003_activity_span.sql`, `internal/trash/trash.go`.

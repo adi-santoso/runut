@@ -1,41 +1,41 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist';
 
-/* Token tema. Luminous = terang (WGSN 2027 Luminous Blue di atas Pantone 2026 Cloud Dancer),
+/* Token tema. Runut Luminous = terang,
    Aurora = gelap. data-theme: light | dark | system (ikut macOS). */
 :root {
-  --bg: 240 238 233; --surface: 251 250 247; --sunken: 233 230 223; --line: 223 219 210;
-  --ink: 18 20 34; --muted: 86 90 108; --faint: 146 147 160;
-  --accent: 47 91 255; --accent-ink: 255 255 255; --accent2: 255 122 61;
+  --bg: 242 246 248; --surface: 252 253 254; --sunken: 229 237 241; --line: 212 224 232;
+  --ink: 12 24 49; --muted: 74 94 114; --faint: 101 119 138;
+  --accent: 3 107 146; --accent-ink: 255 255 255; --accent2: 19 147 119;
   --ok: 22 150 92; --warn: 214 130 20; --bad: 222 52 72;
   --surface-a: 1; --blur: 0px;
-  --shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 12px 32px -18px rgb(47 91 255 / .25);
-  --page: radial-gradient(900px 500px at 100% -10%, rgb(47 91 255 / .10), transparent 60%),
-          radial-gradient(700px 400px at -10% 110%, rgb(255 122 61 / .07), transparent 60%);
+  --shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 12px 32px -18px rgb(3 107 146 / .25);
+  --page: radial-gradient(900px 500px at 100% -10%, rgb(3 107 146 / .10), transparent 60%),
+          radial-gradient(700px 400px at -10% 110%, rgb(19 147 119 / .07), transparent 60%);
   color-scheme: light;
 }
 :root[data-theme='dark'] {
   --bg: 7 9 22; --surface: 20 24 50; --sunken: 28 33 66; --line: 52 60 104;
-  --ink: 236 238 255; --muted: 166 172 210; --faint: 108 114 152;
-  --accent: 104 132 255; --accent-ink: 8 10 30; --accent2: 255 96 176;
+  --ink: 236 238 255; --muted: 166 172 210; --faint: 139 153 182;
+  --accent: 81 210 255; --accent-ink: 8 10 30; --accent2: 99 243 192;
   --ok: 72 222 162; --warn: 255 196 92; --bad: 255 104 128;
   --surface-a: .55; --blur: 18px;
   --shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 20px 50px -20px rgb(0 0 0 / .6);
-  --page: radial-gradient(800px 520px at 85% -5%, rgb(104 132 255 / .35), transparent 60%),
-          radial-gradient(650px 480px at 5% 30%, rgb(255 96 176 / .18), transparent 60%),
+  --page: radial-gradient(800px 520px at 85% -5%, rgb(81 210 255 / .19), transparent 60%),
+          radial-gradient(650px 480px at 5% 30%, rgb(99 243 192 / .10), transparent 60%),
           radial-gradient(700px 500px at 60% 110%, rgb(72 222 162 / .12), transparent 60%);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme='system'] {
     --bg: 7 9 22; --surface: 20 24 50; --sunken: 28 33 66; --line: 52 60 104;
-    --ink: 236 238 255; --muted: 166 172 210; --faint: 108 114 152;
-    --accent: 104 132 255; --accent-ink: 8 10 30; --accent2: 255 96 176;
+    --ink: 236 238 255; --muted: 166 172 210; --faint: 139 153 182;
+    --accent: 81 210 255; --accent-ink: 8 10 30; --accent2: 99 243 192;
     --ok: 72 222 162; --warn: 255 196 92; --bad: 255 104 128;
     --surface-a: .55; --blur: 18px;
     --shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 20px 50px -20px rgb(0 0 0 / .6);
-    --page: radial-gradient(800px 520px at 85% -5%, rgb(104 132 255 / .35), transparent 60%),
-            radial-gradient(650px 480px at 5% 30%, rgb(255 96 176 / .18), transparent 60%),
+    --page: radial-gradient(800px 520px at 85% -5%, rgb(81 210 255 / .19), transparent 60%),
+            radial-gradient(650px 480px at 5% 30%, rgb(99 243 192 / .10), transparent 60%),
             radial-gradient(700px 500px at 60% 110%, rgb(72 222 162 / .12), transparent 60%);
     color-scheme: dark;
   }

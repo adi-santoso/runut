@@ -16,7 +16,7 @@ dev:
 	@$(MAKE) -j2 dev-api dev-web
 
 dev-api: _need-dev-db
-	$(DEV_ENV) CATATANKU_PORT=$(API_PORT) go run ./cmd/catatanku serve
+	$(DEV_ENV) CATATANKU_PORT=$(API_PORT) go run ./cmd/runut serve
 
 dev-web:
 	cd web && CATATANKU_API_PORT=$(API_PORT) CATATANKU_WEB_PORT=$(WEB_PORT) npx vite
@@ -49,11 +49,12 @@ gen:
 
 build:
 	cd web && npm run build && touch dist/.gitkeep
-	go build -o bin/catatanku ./cmd/catatanku
+	go build -o bin/runut ./cmd/runut
+	ln -sf runut bin/catatanku
 
 # Build lalu pasang/perbarui layanan launchd (memakai database asli — hanya setelah review & merge ke main)
 install: build
-	./bin/catatanku install
+	./bin/runut install
 
 # Tes Go memakai $(DEV_DB)_test (bukan catatanku_test bersama), supaya worktree paralel tidak saling ganggu.
 test: _need-dev-db

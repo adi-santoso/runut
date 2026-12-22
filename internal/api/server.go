@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"catatanku/internal/backup"
-	"catatanku/internal/config"
-	"catatanku/internal/prqueue"
-	"catatanku/internal/prsync"
-	"catatanku/internal/sprint"
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/backup"
+	"github.com/adi-santoso/runut/internal/config"
+	"github.com/adi-santoso/runut/internal/prqueue"
+	"github.com/adi-santoso/runut/internal/prsync"
+	"github.com/adi-santoso/runut/internal/sprint"
+	"github.com/adi-santoso/runut/internal/store"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	openapi_types "github.com/oapi-codegen/runtime/types"

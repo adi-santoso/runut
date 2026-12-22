@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}} ({{.Audience}})</title>
+<title>{{.Title}} ({{.Audience}}) · Runut</title>
 <style>
 {{template "style.css"}}
 body{background:var(--bg)}
-.page{max-width:820px;margin:32px auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:48px 56px;box-shadow:0 12px 32px -18px #2f5bff40}
+.page{max-width:820px;margin:32px auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:48px 56px;box-shadow:0 12px 32px -18px #036b9240}
 header .kicker{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 h1{font-size:30px;letter-spacing:-.02em;margin:6px 0 4px}
 h2{font-size:15px;margin:34px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
@@ -105,7 +105,7 @@ footer{margin-top:36px;font-size:11px;color:var(--faint)}
 {{end}}
 {{end}}
 
-<footer>Dibuat oleh catatanku {{.Version}} · {{.Generated}}</footer>
+<footer><img src="{{runutIcon}}" width="16" height="16" alt="" style="vertical-align:middle;margin-right:4px"> Dibuat oleh Runut {{.Version}} · {{.Generated}}</footer>
 </main>
 </body>
 </html>

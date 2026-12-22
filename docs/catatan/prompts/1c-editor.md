@@ -1,6 +1,6 @@
 # Prompt tahap 1C — Editor blok (BlockNote)
 
-Kamu bekerja di repo **catatanku**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md` (§5–6), `docs/catatan/roadmap.md`
+Kamu bekerja di repo **Runut**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md` (§5–6), `docs/catatan/roadmap.md`
 (§Model data — aturan isi & versi), laporan `docs/catatan/laporan/1a.md` dan `1b.md`, lalu kode halaman Catatan dari
 tahap 1B (pengendali simpan, hook catatan, header halaman), `web/src/index.css`, `web/src/components/capture.tsx`.
 

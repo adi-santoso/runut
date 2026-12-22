@@ -1,13 +1,13 @@
 # Prompt tahap 2B — Checklist → todo, properti project, API tambah-isi untuk Claude
 
-Kamu bekerja di repo **catatanku**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`, semua
+Kamu bekerja di repo **Runut**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`, semua
 laporan di `docs/catatan/laporan/`, kode mention (2A), `internal/api/records.go` (pembuatan kegiatan & aturan status),
 `.claude/skills/tracker-aktivitas/SKILL.md`.
 
 Mulai dengan: `git switch main && git switch -c catatan-2b`
 
 ## Tujuan
-Catatan menjadi tempat kerja: butir checklist bisa diangkat menjadi **todo** catatanku yang statusnya hidup di dalam
+Catatan menjadi tempat kerja: butir checklist bisa diangkat menjadi **todo** Runut yang statusnya hidup di dalam
 catatan, catatan bisa dikaitkan ke project, dan Claude bisa **menambah isi** catatan tanpa merusak format.
 
 ## 1. Checklist → todo
@@ -21,7 +21,7 @@ catatan, catatan bisa dikaitkan ke project, dan Claude bisa **menambah isi** cat
   sama (tutup dialog bila perlu); tautan eksternal tetap tab baru. Di ekspor laporan (md/html/slides/xlsx),
   tautan internal ditulis absolut dengan basis `http://localhost:7777`. Tambahkan fungsi kecil
   `isInternalLink` (TS) dan padanannya di Go (dengan tes).
-- Blok diganti menjadi checklist yang isinya **chip mention kegiatan** (`catatanku://activity/<id>`); kotak centang
+- Blok diganti menjadi checklist yang isinya **chip mention kegiatan** (`runut://activity/<id>`); kotak centang
   blok itu tersinkron dua arah dengan status todo: dicentang → `POST /activities/{id}/complete`; dibuka lagi →
   ubah status ke `todo` (GET lalu PUT objek lengkap, sesuai aturan API). Status dari tempat lain (halaman Todo,
   dashboard) tercermin saat catatan dibuka/fokus kembali.
@@ -52,7 +52,7 @@ catatan, catatan bisa dikaitkan ke project, dan Claude bisa **menambah isi** cat
   cocok) yang mengosongkan appendix, karena saat itu isinya sudah ada di `content` klien.
 - Setelah "Muat versi terbaru" pada konflik akibat append, web langsung menjalankan alur gabung appendix di atas.
 - Skill `tracker-aktivitas`: perbarui bagian Catatan — utamakan `append` untuk menambah (notulen, ringkasan,
-  daftar tindakan), pakai format mention `catatanku://…` untuk menyebut PR/project/orang (ambil id dari `/meta`,
+  daftar tindakan), pakai format mention `runut://…` untuk menyebut PR/project/orang (ambil id dari `/meta`,
   `/pull-requests`, dll.), dan contoh "buat notulen meeting X di bawah catatan Y".
 
 ## Di luar cakupan

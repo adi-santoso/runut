@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/store"
 )
 
 func (s *Server) prQueue(ctx context.Context) (PrQueue, error) {

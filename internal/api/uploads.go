@@ -11,8 +11,8 @@ import (
 	"os"
 	"strings"
 
-	"catatanku/internal/store"
-	"catatanku/internal/uploads"
+	"github.com/adi-santoso/runut/internal/store"
+	"github.com/adi-santoso/runut/internal/uploads"
 )
 
 func uploadAPIFile(row store.Upload) Upload {

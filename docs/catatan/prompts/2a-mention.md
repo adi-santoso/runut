@@ -1,6 +1,6 @@
 # Prompt tahap 2A — Mention & tautan antarhalaman
 
-Kamu bekerja di repo **catatanku**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`, semua
+Kamu bekerja di repo **Runut**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`, semua
 laporan di `docs/catatan/laporan/`, kode editor Catatan (tahap 1C), `web/src/components/PrDetail.tsx`,
 `ActivityForm.tsx`, `DecisionForm.tsx`, `capture.tsx`, `badges.tsx`, dan query `Search` di
 `internal/store/queries/views.sql`.
@@ -13,15 +13,15 @@ catatan lain; ketik **[[** untuk menautkan halaman. Sebutan tampil sebagai chip 
 terlihat "Catatan terkait".
 
 ## Format penyimpanan
-- Di Markdown, mention ditulis sebagai tautan: `[@Label](catatanku://<kind>/<id>)`, `kind` ∈
+- Di Markdown, mention ditulis sebagai tautan: `[@Label](runut://<kind>/<id>)`, `kind` ∈
   `project, person, pull_request, activity, decision, note`. Ini juga format yang dipakai Claude lewat API.
 - Di BlockNote: inline content kustom `mention` dengan props `{kind, id, label}`; ekspor Markdown menghasilkan format
-  di atas; saat mengimpor Markdown (catatan dari API), tautan `catatanku://` diubah kembali menjadi mention.
+  di atas; saat mengimpor Markdown (catatan dari API), tautan `runut://` diubah kembali menjadi mention.
 
 ## Backend
 - Migrasi `00005_note_refs.sql`: tabel `note_refs (note_id → notes ON DELETE CASCADE, kind, ref_id,
   PRIMARY KEY (note_id, kind, ref_id))` + indeks `(kind, ref_id)`. Enum/constraint untuk `kind`.
-- Setiap kali isi catatan disimpan (POST/PATCH), server mengurai `content_md` untuk tautan `catatanku://kind/id`
+- Setiap kali isi catatan disimpan (POST/PATCH), server mengurai `content_md` untuk tautan `runut://kind/id`
   dan mengganti baris `note_refs` catatan itu (fungsi di `internal/notes` + tes). Isi migrasi juga mengisi ulang
   refs dari catatan yang sudah ada (boleh lewat kode saat startup sekali, atau SQL regex — pilih dan jelaskan).
 - `GET /notes/mention-suggestions?q=&limit=` → daftar `{kind, id, label, sublabel, icon?}` lintas jenis, maks 5 per
@@ -56,7 +56,7 @@ Checklist → todo, properti project, endpoint tambah-isi, upload.
 ## Kriteria selesai
 - Kriteria umum roadmap; tes Go untuk pengurai refs (termasuk tautan ganda, id tidak valid, kind tidak dikenal).
 - Skenario manual `[UJI]`: sebut satu dari tiap jenis, refresh → chip utuh; buat catatan lewat API dengan Markdown
-  berisi `catatanku://pull_request/<id>` → tampil sebagai chip; buka PR itu → "Catatan terkait" menampilkannya;
+  berisi `runut://pull_request/<id>` → tampil sebagai chip; buka PR itu → "Catatan terkait" menampilkannya;
   `[[` membuat subhalaman baru; ganti judul catatan yang disebut → chip ikut berubah.
 - Laporan `docs/catatan/laporan/2a.md` + screenshot menu saran, chip, kartu pratinjau (terang & gelap).
   Commit di `catatan-2a`. Jangan merge, push, atau `make install`.

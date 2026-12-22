@@ -18,9 +18,9 @@ func renderXLSX(doc reportDoc) ([]byte, error) {
 	wrap, _ := f.NewStyle(&excelize.Style{Alignment: &excelize.Alignment{WrapText: true, Vertical: "top"}})
 	head, _ := f.NewStyle(&excelize.Style{
 		Font: &excelize.Font{Bold: true, Color: "FFFFFF"},
-		Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"2F5BFF"}},
+		Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"036B92"}},
 	})
-	link, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Color: "2F5BFF", Underline: "single"}})
+	link, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Color: "036B92", Underline: "single"}})
 
 	// table menulis header + baris mulai dari baris `start`, lalu mengaktifkan filter.
 	table := func(sheet string, start int, headers []string, widths []float64, rows [][]any) {
@@ -81,7 +81,7 @@ func renderXLSX(doc reportDoc) ([]byte, error) {
 		}
 	}
 	row += 2
-	f.SetCellValue(sh, "A"+itoa(row), "Dibuat oleh catatanku "+doc.Version+" · "+doc.Generated)
+	f.SetCellValue(sh, "A"+itoa(row), "Dibuat oleh Runut "+doc.Version+" · "+doc.Generated)
 
 	// --- Per hari & per project ---
 	sh = "Per project"

@@ -1,6 +1,6 @@
 # Prompt tahap 3B — Template, favorit, terakhir dibuka
 
-Kamu bekerja di repo **catatanku**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`, semua
+Kamu bekerja di repo **Runut**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`, semua
 laporan di `docs/catatan/laporan/`, kode Catatan (pohon, beranda, header, editor), `internal/sprint`.
 
 Mulai dengan: `git switch main && git switch -c catatan-3b`

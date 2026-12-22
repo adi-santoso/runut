@@ -6,15 +6,15 @@ import (
 	"log/slog"
 	"time"
 
-	"catatanku/internal/backup"
-	"catatanku/internal/notes"
-	"catatanku/internal/prqueue"
-	"catatanku/internal/prsync"
-	"catatanku/internal/reminder"
-	"catatanku/internal/sprint"
-	"catatanku/internal/store"
-	"catatanku/internal/trash"
-	"catatanku/internal/uploads"
+	"github.com/adi-santoso/runut/internal/backup"
+	"github.com/adi-santoso/runut/internal/notes"
+	"github.com/adi-santoso/runut/internal/prqueue"
+	"github.com/adi-santoso/runut/internal/prsync"
+	"github.com/adi-santoso/runut/internal/reminder"
+	"github.com/adi-santoso/runut/internal/sprint"
+	"github.com/adi-santoso/runut/internal/store"
+	"github.com/adi-santoso/runut/internal/trash"
+	"github.com/adi-santoso/runut/internal/uploads"
 )
 
 type Scheduler struct {
@@ -149,7 +149,7 @@ func (s *Scheduler) remind(ctx context.Context, now, today time.Time) {
 	if err != nil || n > 0 {
 		return
 	}
-	if err := reminder.Notify(ctx, "catatanku", "Hari ini belum ada catatan selain review PR. Ada meeting, analisa, atau keputusan yang perlu dicatat?",
+	if err := reminder.Notify(ctx, "Runut", "Hari ini belum ada catatan selain review PR. Ada meeting, analisa, atau keputusan yang perlu dicatat?",
 		s.AppURL+"/?catat=1"); err != nil {
 		slog.Error("pengingat sore gagal", "err", err)
 	} else {

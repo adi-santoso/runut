@@ -1,6 +1,6 @@
 # Prompt tahap 3A — Gambar, file, dan sampul halaman
 
-Kamu bekerja di repo **catatanku**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`, semua
+Kamu bekerja di repo **Runut**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`, semua
 laporan di `docs/catatan/laporan/`, `internal/config/config.go`, `internal/backup/backup.go`,
 `internal/scheduler/scheduler.go`, `internal/httpserver/router.go`, kode editor Catatan.
 

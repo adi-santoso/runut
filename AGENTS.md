@@ -1,6 +1,6 @@
-# catatanku — log kerja tech lead
+# Runut — log kerja tech lead
 
-Folder ini berisi aplikasi **catatanku** (Go + React + PostgreSQL) yang berjalan lokal di `http://localhost:7777`.
+Folder ini berisi aplikasi **Runut** (Go + React + PostgreSQL) yang berjalan lokal di `http://localhost:7777`.
 
 **Mencatat / membaca catatan kerja**: selalu lewat API (`http://localhost:7777/api/v1`, spesifikasi di
 `/api/openapi.json`). Ikuti `.claude/skills/tracker-aktivitas/SKILL.md`. Jangan menulis langsung ke database,

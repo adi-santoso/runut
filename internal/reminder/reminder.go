@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/store"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -49,7 +49,7 @@ func Notify(ctx context.Context, title, message, openURL string) error {
 	for _, bin := range []string{"terminal-notifier", "/opt/homebrew/bin/terminal-notifier", "/usr/local/bin/terminal-notifier"} {
 		if path, err := exec.LookPath(bin); err == nil {
 			err = exec.CommandContext(ctx, path, "-title", title, "-message", message, "-open", openURL,
-				"-group", "catatanku-pengingat", "-sound", "default").Run()
+				"-group", "runut-pengingat", "-sound", "default").Run()
 			if err == nil {
 				return nil
 			}

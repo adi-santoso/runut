@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/store"
 )
 
 // Kategori yang hasilnya layak disorot di ringkasan (selain keputusan teknis).

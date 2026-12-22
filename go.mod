@@ -1,4 +1,4 @@
-module catatanku
+module github.com/adi-santoso/runut
 
 go 1.27.1
 

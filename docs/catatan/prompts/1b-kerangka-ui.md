@@ -1,6 +1,6 @@
 # Prompt tahap 1B — Kerangka UI Catatan (menu, pohon halaman, header)
 
-Kamu bekerja di repo **catatanku**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md` (khususnya §5–6),
+Kamu bekerja di repo **Runut**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md` (khususnya §5–6),
 `docs/catatan/roadmap.md`, `docs/catatan/laporan/1a.md`, dan komponen contoh: `web/src/components/Layout.tsx`,
 `ui.tsx`, `Segmented.tsx`, `Collapse.tsx`, `capture.tsx`, `web/src/api/hooks.ts`, `web/src/index.css`.
 

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Catatanku · Mockup Dashboard</title>
+<title>Runut · Mockup Dashboard</title>
+<link rel="icon" href="../web/public/runut-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
@@ -26,29 +27,28 @@
 </script>
 <style>
   /* ---------- Tema (nilai RGB tanpa koma, dipakai lewat tailwind.config) ----------
-     Palet diambil dari WGSN x Coloro 2027 (Luminous Blue + key colours SS27: Energy Orange,
-     Pop Pink, Meadowland Green, Clay) dan Pantone 2026 Cloud Dancer sebagai latar. */
+     Luminous dan Aurora memakai warna biru dan mint dari logo Runut. */
   [data-theme="luminous"] {
-    --bg: 240 238 233; --surface: 251 250 247; --sunken: 233 230 223; --line: 223 219 210;
-    --ink: 18 20 34; --muted: 86 90 108; --faint: 146 147 160;
-    --accent: 47 91 255; --accent-ink: 255 255 255; --accent2: 255 122 61;
+    --bg: 242 246 248; --surface: 252 253 254; --sunken: 229 237 241; --line: 212 224 232;
+    --ink: 12 24 49; --muted: 74 94 114; --faint: 101 119 138;
+    --accent: 3 107 146; --accent-ink: 255 255 255; --accent2: 19 147 119;
     --ok: 22 150 92; --warn: 214 130 20; --bad: 222 52 72;
     --font-display: 'Geist', sans-serif; --font-body: 'Geist', sans-serif;
     --radius: 18px; --bw: 1px; --surface-a: 1; --blur: 0px;
-    --shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 12px 32px -18px rgb(47 91 255 / .25);
-    --page: radial-gradient(900px 500px at 100% -10%, rgb(47 91 255 / .10), transparent 60%),
-            radial-gradient(700px 400px at -10% 110%, rgb(255 122 61 / .07), transparent 60%);
+    --shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 12px 32px -18px rgb(3 107 146 / .25);
+    --page: radial-gradient(900px 500px at 100% -10%, rgb(3 107 146 / .10), transparent 60%),
+            radial-gradient(700px 400px at -10% 110%, rgb(19 147 119 / .07), transparent 60%);
   }
   [data-theme="aurora"] {
     --bg: 7 9 22; --surface: 20 24 50; --sunken: 28 33 66; --line: 52 60 104;
-    --ink: 236 238 255; --muted: 166 172 210; --faint: 108 114 152;
-    --accent: 104 132 255; --accent-ink: 8 10 30; --accent2: 255 96 176;
+    --ink: 236 238 255; --muted: 166 172 210; --faint: 139 153 182;
+    --accent: 81 210 255; --accent-ink: 8 10 30; --accent2: 99 243 192;
     --ok: 72 222 162; --warn: 255 196 92; --bad: 255 104 128;
     --font-display: 'Geist', sans-serif; --font-body: 'Geist', sans-serif;
     --radius: 20px; --bw: 1px; --surface-a: .55; --blur: 18px;
     --shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 20px 50px -20px rgb(0 0 0 / .6);
-    --page: radial-gradient(800px 520px at 85% -5%, rgb(104 132 255 / .35), transparent 60%),
-            radial-gradient(650px 480px at 5% 30%, rgb(255 96 176 / .18), transparent 60%),
+    --page: radial-gradient(800px 520px at 85% -5%, rgb(81 210 255 / .19), transparent 60%),
+            radial-gradient(650px 480px at 5% 30%, rgb(99 243 192 / .10), transparent 60%),
             radial-gradient(700px 500px at 60% 110%, rgb(72 222 162 / .12), transparent 60%);
   }
   [data-theme="clay"] {
@@ -93,8 +93,8 @@
   <div class="mx-auto flex max-w-[1440px] flex-wrap items-center gap-3 px-4 py-2.5">
     <span class="text-xs font-semibold uppercase tracking-wider text-faint">Mockup · pilih tema</span>
     <div class="flex flex-wrap gap-2" id="themes">
-      <button class="theme-btn flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm" data-t="luminous"><span class="h-3 w-3 rounded-full" style="background:linear-gradient(135deg,#2f5bff,#f0eee9)"></span>1 · Luminous</button>
-      <button class="theme-btn flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm" data-t="aurora"><span class="h-3 w-3 rounded-full" style="background:linear-gradient(135deg,#6884ff,#ff60b0)"></span>2 · Aurora</button>
+      <button class="theme-btn flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm" data-t="luminous"><span class="h-3 w-3 rounded-full" style="background:linear-gradient(135deg,#036b92,#f2f6f8)"></span>1 · Luminous</button>
+      <button class="theme-btn flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm" data-t="aurora"><span class="h-3 w-3 rounded-full" style="background:linear-gradient(135deg,#51d2ff,#63f3c0)"></span>2 · Aurora</button>
       <button class="theme-btn flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm" data-t="clay"><span class="h-3 w-3 rounded-full" style="background:linear-gradient(135deg,#467c4a,#e66c30)"></span>3 · Clay &amp; Meadow</button>
       <button class="theme-btn flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm" data-t="pop"><span class="h-3 w-3 rounded-full" style="background:linear-gradient(135deg,#ff4f9a,#2f5bff)"></span>4 · Pop Brutal</button>
     </div>
@@ -108,11 +108,8 @@
   <!-- Sidebar -->
   <aside class="sticky top-[49px] hidden h-[calc(100vh-49px)] w-60 shrink-0 flex-col border-r border-line px-3 py-5 lg:flex">
     <div class="mb-6 flex items-center gap-2.5 px-2">
-      <div class="grid h-8 w-8 place-items-center rounded-card bg-accent font-display text-sm font-bold text-accent-ink">c</div>
-      <div>
-        <div class="font-display text-[15px] font-semibold leading-tight">catatanku</div>
-        <div class="text-[11px] text-faint">log kerja tech lead</div>
-      </div>
+      <img src="../web/public/runut.png" width="34" height="34" alt="">
+      <div class="font-display text-[21px] font-bold tracking-[-0.045em]">Runut</div>
     </div>
     <nav class="space-y-0.5 text-sm">
       <a class="flex items-center gap-2.5 rounded-lg bg-accent/10 px-2.5 py-2 font-medium text-accent" href="#">
@@ -384,7 +381,7 @@
       </div>
     </section>
 
-    <p class="mt-8 pb-6 text-center text-xs text-faint">Mockup · data nyata Sprint 13 dari work_logs_adi.xlsx, kecuali kartu “contoh tampilan”. Palet: WGSN × Coloro Colour of the Year 2027 (Luminous Blue) &amp; Pantone 2026 (Cloud Dancer).</p>
+    <p class="mt-8 pb-6 text-center text-xs text-faint">Mockup · data nyata Sprint 13 dari work_logs_adi.xlsx, kecuali kartu “contoh tampilan”. Palet Runut.</p>
   </main>
 </div>
 
@@ -410,8 +407,8 @@
     </li>`).join('');
 
   const desc = {
-    luminous: 'Luminous Blue (warna 2027 WGSN) di atas Cloud Dancer (Pantone 2026): terang, tenang, satu aksen tegas.',
-    aurora: 'Dark-first dengan kaca buram (glass + blur) dan cahaya aurora biru-pink di latar.',
+    luminous: 'Biru laut dan mint di atas permukaan terang.',
+    aurora: 'Dark-first dengan kaca buram (glass + blur) dan cahaya aurora biru dan mint di latar.',
     clay: 'Earthy & taktil: Clay + Meadowland Green + Energy Orange, sudut bulat besar, tanpa garis.',
     pop: 'Neo-brutalism: garis tebal, bayangan keras, Pop Pink + Luminous Blue — berani & playful.'
   };

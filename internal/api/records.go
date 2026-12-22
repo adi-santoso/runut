@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"catatanku/internal/prsync"
-	"catatanku/internal/quickparse"
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/prsync"
+	"github.com/adi-santoso/runut/internal/quickparse"
+	"github.com/adi-santoso/runut/internal/store"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"

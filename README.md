@@ -1,15 +1,20 @@
-# catatanku
+# <img src="web/public/runut.png" alt="" width="40" align="center"> Runut
 
-Log kerja tech lead: review PR, keputusan teknis, analisa, meeting, insiden — lokal di `http://localhost:7777`.
+**Setiap kerja punya jejak.**
+
+Runut adalah ruang kerja lokal untuk engineer dan tech lead. Hubungkan catatan dengan PR, todo, dan keputusan teknis, lalu susun laporan sprint dari aktivitas harian. Buka [Runut](http://localhost:7777) setelah instalasi.
+
 Dokumen: [fitur](docs/fitur.md) · [rancangan teknis](docs/rancangan-teknis.md) · API: `http://localhost:7777/api/docs`.
 
 ## Menjalankan
 
 Prasyarat: Go 1.27, Node 24, PostgreSQL 18 (Homebrew, jalan sebagai service), `sqlc` (brew).
 
+Untuk instalasi pertama, buat database lokal dengan `createdb -h /tmp catatanku` dan pasang dependensi web dengan `npm ci --prefix web`.
+
 ```bash
 make install        # build web + binary, pasang layanan launchd (jalan otomatis saat login)
-bin/catatanku status
+bin/runut status
 ```
 
 | Perintah | Fungsi |
@@ -19,11 +24,15 @@ bin/catatanku status
 | `make dev-setup NAMA=x API_PORT=… WEB_PORT=…` | siapkan worktree lain (DB, port, `npm ci`) supaya bisa `make dev` bersamaan |
 | `make gen` | regenerasi kode dari `api/openapi.yaml` dan query SQL |
 | `make test` | test Go terhadap `<DB dev>_test` |
-| `bin/catatanku backup` | backup manual (`backup/`, otomatis harian 03:00, simpan 30 hari) |
-| `bin/catatanku import-xlsx arsip/work_logs_adi.xlsx --dry-run --force` | cocokkan ulang dengan tracker Excel lama (arsip) |
-| `bin/catatanku uninstall` | lepas layanan launchd (data tidak disentuh) |
+| `bin/runut backup` | backup manual (`backup/`, otomatis harian 03:00, simpan 30 hari) |
+| `bin/runut import-xlsx arsip/work_logs_adi.xlsx --dry-run --force` | cocokkan ulang dengan tracker Excel lama (arsip) |
+| `bin/runut uninstall` | lepas layanan launchd (data tidak disentuh) |
 
-Log layanan: `~/Library/Logs/catatanku.log`.
+Log layanan tersedia di `~/Library/Logs/runut.log`.
+
+### Kompatibilitas instalasi lama
+
+Runut memakai database `catatanku`, folder backup dan unggahan yang sama, serta layanan `com.catatanku`. Perintah `bin/catatanku` mengarah ke `bin/runut`. Draf dan preferensi browser lama tetap terbaca. Tautan baru memakai `runut://` dan tautan `catatanku://` tetap didukung.
 
 ## Fitur singkat
 

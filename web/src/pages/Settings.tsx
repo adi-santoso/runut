@@ -168,7 +168,7 @@ function ProjectTab() {
 
 function ProjectDialog({ project, onClose }: { project: Project | 'new' | null; onClose: () => void }) {
   const p = project && project !== 'new' ? project : null
-  const [v, set] = useForm(!!project, () => ({ name: p?.name ?? '', color: p?.color ?? '#2f5bff', archived: p?.archived ?? false }))
+  const [v, set] = useForm(!!project, () => ({ name: p?.name ?? '', color: p?.color ?? '#036b92', archived: p?.archived ?? false }))
   const [pattern, setPattern] = useState('')
   const [repos, setRepos] = useState(p?.repos ?? [])
   useEffect(() => {

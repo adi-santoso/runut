@@ -317,7 +317,7 @@ export function NoteTree({ tree, activeId, projectId, filter, onOpen, onCreate, 
             setDragFavorite(undefined)
           }}>
             {favorites.map((note, index) => <li key={note.id} draggable onDragStart={(event) => {
-              setDragFavorite(note.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('application/x-catatanku-note', String(note.id))
+              setDragFavorite(note.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('application/x-runut-note', String(note.id))
             }} onDragEnd={() => setDragFavorite(undefined)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
               event.preventDefault()
               const id = dragFavorite

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"catatanku/internal/backup"
-	"catatanku/internal/notes"
-	"catatanku/internal/sprint"
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/backup"
+	"github.com/adi-santoso/runut/internal/notes"
+	"github.com/adi-santoso/runut/internal/sprint"
+	"github.com/adi-santoso/runut/internal/store"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	openapi_types "github.com/oapi-codegen/runtime/types"

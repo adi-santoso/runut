@@ -93,10 +93,12 @@ export function updateTreeNote(client: QueryClient, id: number, fields: Partial<
   )
 }
 
+const mentionScheme = /(?:runut|catatanku):\/\//
+
 export function cacheNote(client: QueryClient, note: Note) {
   const previous = client.getQueryData<Note>(noteKey(note.id))
   const refsChanged = previous?.content_md !== note.content_md &&
-    (previous?.content_md.includes('catatanku://') || note.content_md.includes('catatanku://'))
+    (mentionScheme.test(previous?.content_md ?? '') || mentionScheme.test(note.content_md))
   client.setQueryData(noteKey(note.id), note)
   const { id, parent_id, position, title, icon, project_id, updated_at, has_children, snippet, is_template, is_builtin,
     pinned_at, pinned_position, opened_at } = note

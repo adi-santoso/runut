@@ -1,6 +1,6 @@
 # Prompt tahap 3C — Riwayat versi
 
-Kamu bekerja di repo **catatanku**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`, semua
+Kamu bekerja di repo **Runut**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`, semua
 laporan di `docs/catatan/laporan/`, handler `internal/api/notes.go`, pembersih upload (3A), kode editor Catatan.
 
 Mulai dengan: `git switch main && git switch -c catatan-3c`

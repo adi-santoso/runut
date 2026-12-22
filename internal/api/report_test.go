@@ -65,6 +65,9 @@ func TestReportFormats(t *testing.T) {
 				t.Fatal(tpl, err)
 			}
 			s := string(h)
+			if !strings.Contains(s, "Runut") || !strings.Contains(s, `src="data:image/png;base64,`) {
+				t.Errorf("%s: logo Runut harus tersedia saat laporan dibuka tanpa jaringan", tpl)
+			}
 			externalURL := strings.Contains(s, `href="https://x.test/a|b"`) || strings.Contains(s, `href="https://x.test/a%7cb"`)
 			if personal && tpl == "print.html" && (!strings.Contains(s, `href="http://localhost:7777/catatan/42"`) || !externalURL) {
 				t.Errorf("%s: URL kegiatan harus memakai basis absolut hanya untuk tautan internal: %s", tpl, s)

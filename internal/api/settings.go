@@ -4,7 +4,7 @@ import (
 	"context"
 	"regexp"
 
-	"catatanku/internal/reminder"
+	"github.com/adi-santoso/runut/internal/reminder"
 )
 
 var hhmm = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
@@ -29,7 +29,7 @@ func (s *Server) UpdateReminder(ctx context.Context, r UpdateReminderRequestObje
 }
 
 func (s *Server) TestReminder(ctx context.Context, _ TestReminderRequestObject) (TestReminderResponseObject, error) {
-	if err := reminder.Notify(ctx, "catatanku", "Contoh pengingat — klik untuk membuka catat cepat.", s.AppURL+"/?catat=1"); err != nil {
+	if err := reminder.Notify(ctx, "Runut", "Contoh pengingat — klik untuk membuka catat cepat.", s.AppURL+"/?catat=1"); err != nil {
 		return nil, err
 	}
 	return TestReminder204Response{}, nil

@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/store"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"

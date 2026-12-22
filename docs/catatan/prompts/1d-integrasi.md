@@ -1,6 +1,6 @@
 # Prompt tahap 1D — Integrasi & poles tingkat 1
 
-Kamu bekerja di repo **catatanku**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`,
+Kamu bekerja di repo **Runut**. Baca dulu: `AGENTS.md`, `docs/konteks-ai.md`, `docs/catatan/roadmap.md`,
 laporan `docs/catatan/laporan/1a.md`–`1c.md`, serta `web/src/components/SearchPanel.tsx`, `QuickCapture.tsx`,
 `capture.tsx`, `web/src/pages/Trash.tsx`, `.claude/skills/tracker-aktivitas/SKILL.md`, `docs/fitur.md`, `README.md`.
 

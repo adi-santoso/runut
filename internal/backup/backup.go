@@ -52,7 +52,7 @@ func (s *Service) Create(ctx context.Context, label string) (File, error) {
 	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
 		return File{}, err
 	}
-	name := fmt.Sprintf("catatanku-%s-%s.dump", time.Now().Format("20060102-150405"), label)
+	name := fmt.Sprintf("runut-%s-%s.dump", time.Now().Format("20060102-150405"), label)
 	path := filepath.Join(s.Dir, name)
 	out, err := exec.CommandContext(ctx, bin, "--format=custom", "--no-owner", "--dbname="+s.DatabaseURL, "--file="+path).CombinedOutput()
 	if err != nil {
@@ -336,9 +336,12 @@ func (s *Service) List() ([]File, error) {
 // HasToday menandakan sudah ada backup harian untuk tanggal hari ini.
 func (s *Service) HasToday(now time.Time) bool {
 	files, _ := s.List()
-	prefix := "catatanku-" + now.Format("20060102") + "-"
+	date := now.Format("20060102") + "-"
 	for _, f := range files {
-		if strings.HasPrefix(f.Name, prefix) && strings.HasSuffix(f.Name, "-harian.dump") {
+		if !strings.HasSuffix(f.Name, "-harian.dump") {
+			continue
+		}
+		if strings.HasPrefix(f.Name, "runut-"+date) || strings.HasPrefix(f.Name, "catatanku-"+date) {
 			return true
 		}
 	}

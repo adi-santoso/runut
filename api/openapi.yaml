@@ -1,9 +1,10 @@
 openapi: 3.0.3
 info:
-  title: catatanku API
+  title: Runut API
   version: 0.1.0
   description: |
-    API lokal catatanku — log kerja tech lead. Semua pencatatan (web, Claude, AI lain) lewat API ini.
+    API lokal Runut untuk catatan kerja, review PR, keputusan teknis, dan laporan sprint.
+    Semua pencatatan (web, Claude, AI lain) lewat API ini.
     Tanggal memakai zona Asia/Jakarta. Periode bisa diberikan sebagai `from`/`to` atau `period`
     (`sprint:14`, `sprint:current`, `month:2026-11`).
 servers:

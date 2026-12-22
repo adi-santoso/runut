@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"catatanku/internal/uploads"
+	"github.com/adi-santoso/runut/internal/uploads"
 )
 
 func multipartUpload(t *testing.T, extra bool, contents string) *multipart.Reader {

@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router'
 import { useCreateNote, type Note } from './hooks'
 import type { NoteChanges } from './noteSave'
 import { noteEditorId } from './noteEditorId'
-import { MentionIcon, fetchMentionSuggestions, noteMentionSchema, type MentionSuggestion } from './NoteMention'
+import { MentionIcon, fetchMentionSuggestions, mentionLinkPattern, noteMentionSchema, type MentionSuggestion } from './NoteMention'
 import { NoteTodo } from './NoteTodo'
 import { uploadNoteFile } from './noteUpload'
 import { NoteImageLightbox } from './NoteImageLightbox'
@@ -226,9 +226,9 @@ function markdownWithMentions(editor: ReturnType<typeof useCreateBlockNote>, blo
     if (!item || typeof item !== 'object') return item
     const value = item as { type?: string; props?: Record<string, unknown>; content?: unknown; children?: unknown[] }
     if (value.type === 'mention' && value.props) {
-      const marker = `https://catatanku-mention-${serial++}.invalid`
+      const marker = `https://runut-mention-${serial++}.invalid`
       const label = String(value.props.label || '')
-      mentions.push({ marker, target: `catatanku://${value.props.kind}/${value.props.id}` })
+      mentions.push({ marker, target: `runut://${value.props.kind}/${value.props.id}` })
       return { type: 'link', href: marker, content: `@${label}` }
     }
     return { ...value,
@@ -248,7 +248,7 @@ function restoreMentionLinks(blocks: unknown[]): unknown[] {
     if (!item || typeof item !== 'object') return item
     const value = item as { type?: string; href?: string; content?: unknown; children?: unknown[] }
     if (value.type === 'link' && value.href) {
-      const match = value.href.match(/^catatanku:\/\/(project|person|pull_request|activity|decision|note)\/(\d+)$/)
+      const match = value.href.match(mentionLinkPattern)
       if (match) {
         const text = typeof value.content === 'string' ? value.content : Array.isArray(value.content)
           ? value.content.map((part) => part && typeof part === 'object' && 'text' in part ? String((part as { text: unknown }).text) : '').join('') : ''

@@ -1,4 +1,4 @@
-// Perintah catatanku: server lokal log kerja tech lead.
+// Perintah Runut: server lokal log kerja tech lead.
 package main
 
 import (
@@ -16,33 +16,33 @@ import (
 	"syscall"
 	"time"
 
-	"catatanku/internal/api"
-	"catatanku/internal/backup"
-	"catatanku/internal/config"
-	"catatanku/internal/httpserver"
-	"catatanku/internal/importer"
-	"catatanku/internal/prqueue"
-	"catatanku/internal/prsync"
-	"catatanku/internal/scheduler"
-	"catatanku/internal/sprint"
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/api"
+	"github.com/adi-santoso/runut/internal/backup"
+	"github.com/adi-santoso/runut/internal/config"
+	"github.com/adi-santoso/runut/internal/httpserver"
+	"github.com/adi-santoso/runut/internal/importer"
+	"github.com/adi-santoso/runut/internal/prqueue"
+	"github.com/adi-santoso/runut/internal/prsync"
+	"github.com/adi-santoso/runut/internal/scheduler"
+	"github.com/adi-santoso/runut/internal/sprint"
+	"github.com/adi-santoso/runut/internal/store"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const usage = `catatanku — log kerja tech lead
+const usage = `Runut — log kerja tech lead
 
 Pemakaian:
-  catatanku serve                     jalankan server (default)
-  catatanku migrate                   jalankan migrasi database
-  catatanku import-xlsx <file> [--dry-run] [--force]
-                                      impor data dari tracker Excel lama
-  catatanku backup                    buat backup database sekarang
-  catatanku install                   pasang sebagai layanan launchd (jalan otomatis saat login)
-  catatanku uninstall                 lepas layanan launchd
-  catatanku status                    cek layanan & server
-  catatanku open                      buka di browser
-  catatanku version
+  runut serve                     jalankan server (default)
+  runut migrate                   jalankan migrasi database
+  runut import-xlsx <file> [--dry-run] [--force]
+                                  impor data dari tracker Excel lama
+  runut backup                    buat backup database sekarang
+  runut install                   pasang sebagai layanan launchd (jalan otomatis saat login)
+  runut uninstall                 lepas layanan launchd
+  runut status                    cek layanan & server
+  runut open                      buka di browser
+  runut version
 `
 
 func main() {
@@ -167,7 +167,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
 	}()
-	slog.Info("catatanku berjalan", "url", "http://"+cfg.Addr, "versi", config.Version)
+	slog.Info("Runut berjalan", "url", "http://"+cfg.Addr, "versi", config.Version)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
@@ -189,7 +189,7 @@ func importXLSX(ctx context.Context, cfg config.Config, args []string) error {
 		file, args = fs.Arg(0), fs.Args()[1:]
 	}
 	if file == "" {
-		return errors.New("pemakaian: catatanku import-xlsx <file.xlsx> [--dry-run] [--force]")
+		return errors.New("pemakaian: runut import-xlsx <file.xlsx> [--dry-run] [--force]")
 	}
 	pool, err := connect(ctx, cfg, 0)
 	if err != nil {
@@ -243,7 +243,7 @@ func install(cfg config.Config) error {
 	}
 	exe, _ = filepath.EvalSymlinks(exe)
 	home, _ := os.UserHomeDir()
-	logPath := filepath.Join(home, "Library", "Logs", "catatanku.log")
+	logPath := filepath.Join(home, "Library", "Logs", "runut.log")
 	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

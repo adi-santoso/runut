@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"embed"
+	"encoding/base64"
 	"fmt"
 	htmltpl "html/template"
 	"math"
@@ -13,8 +14,9 @@ import (
 	texttpl "text/template"
 	"time"
 
-	"catatanku/internal/config"
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/config"
+	"github.com/adi-santoso/runut/internal/store"
+	"github.com/adi-santoso/runut/web"
 )
 
 //go:embed reporttpl/*
@@ -66,7 +68,7 @@ type reportBar struct {
 
 const reportURLBase = "http://localhost:7777"
 
-// isInternalLink mengenali path aplikasi yang aman dibuka di origin catatanku.
+// isInternalLink mengenali path aplikasi yang aman dibuka di origin Runut.
 // Backslash ditolak karena browser menormalkannya seperti slash pada URL HTTP,
 // sehingga path seperti /\\example.test dapat berubah menjadi URL eksternal.
 func isInternalLink(raw string) bool {
@@ -336,6 +338,9 @@ var statusText = map[ActivityStatus]string{"todo": "Todo", "in_progress": "Sedan
 var decisionText = map[DecisionStatus]string{"proposed": "Diusulkan", "accepted": "Diterima", "superseded": "Digantikan"}
 
 var funcs = map[string]any{
+	"runutIcon": func() htmltpl.URL {
+		return htmltpl.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(web.Icon))
+	},
 	"num":     num,
 	"mins":    func(p *int) string { return strings.TrimSuffix(minutesLabel(deref(p)), " tercatat") },
 	"result":  func(r ReviewResult) string { return resultText[r] },

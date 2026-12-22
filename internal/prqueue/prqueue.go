@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"catatanku/internal/github"
-	"catatanku/internal/prsync"
-	"catatanku/internal/store"
+	"github.com/adi-santoso/runut/internal/github"
+	"github.com/adi-santoso/runut/internal/prsync"
+	"github.com/adi-santoso/runut/internal/store"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

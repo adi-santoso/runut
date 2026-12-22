@@ -1,18 +1,18 @@
 ---
 name: tracker-aktivitas
-description: Mencatat & membaca log kerja tech lead lewat API lokal catatanku (http://localhost:7777). Pakai saat user minta "catat …", "catat progres …", "tambah kegiatan/todo/keputusan", "cek/update PR ku hari ini", "PR mana yang perlu kureview", "tanggal X ngapain", "todo apa yang belum selesai", "ringkasan/laporan sprint N atau bulan X", "buat catatan …", "tulis di catatan X", atau "baca catatan X".
+description: Mencatat & membaca log kerja tech lead lewat API lokal Runut (http://localhost:7777). Pakai saat user minta "catat …", "catat progres …", "tambah kegiatan/todo/keputusan", "cek/update PR ku hari ini", "PR mana yang perlu kureview", "tanggal X ngapain", "todo apa yang belum selesai", "ringkasan/laporan sprint N atau bulan X", "buat catatan …", "tulis di catatan X", atau "baca catatan X".
 ---
 
-# catatanku — log kerja tech lead (lewat API)
+# Runut — log kerja tech lead (lewat API)
 
-Semua data ada di aplikasi lokal **catatanku** (Go + PostgreSQL), berjalan sebagai layanan di
+Semua data ada di aplikasi lokal **Runut** (Go + PostgreSQL), berjalan sebagai layanan di
 `http://localhost:7777`. **Semua baca/tulis lewat API** — jangan menulis langsung ke database dan jangan
 mengubah Excel lama di `arsip/` (sudah tidak dipakai). Spesifikasi lengkap: `GET /api/openapi.json`
 (atau buka `http://localhost:7777/api/docs`). Bahasa UI & data: Indonesia, zona waktu WIB.
 
 ```bash
 B=http://localhost:7777/api/v1
-curl -s $B/healthz            # cek server; bila mati: ./bin/catatanku status (atau make install)
+curl -s $B/healthz            # cek server; bila mati: ./bin/runut status (atau make install)
 curl -s $B/meta               # project, kategori, orang (id & nama), sprint berjalan, hari ini
 ```
 
@@ -119,10 +119,10 @@ Untuk menambah notulen, ringkasan, atau tindak lanjut, gunakan `append` agar for
 
 ```bash
 curl -fsS -X POST "$B/notes/42/append" -H 'content-type: application/json' \
-  -d '{"content_md":"### Tindak lanjut\n\n- [ ] Konfirmasi rancangan dengan [@Tim](catatanku://project/17).","source":"claude"}'
+  -d '{"content_md":"### Tindak lanjut\n\n- [ ] Konfirmasi rancangan dengan [@Tim](runut://project/17).","source":"claude"}'
 ```
 
-Rujukan memakai `[@Label](catatanku://jenis/id)` dengan jenis `project`, `person`, `pull_request`, `activity`, `decision`, atau `note`. Ambil ID project dan orang dari `/meta` dan ID PR dari `/pull-requests`. Untuk membuat notulen di bawah halaman lain, cari ID induk lewat `/notes`, lalu buat catatan dengan `parent_id`, judul, dan isi Markdown.
+Rujukan memakai `[@Label](runut://jenis/id)` dengan jenis `project`, `person`, `pull_request`, `activity`, `decision`, atau `note`. Ambil ID project dan orang dari `/meta` dan ID PR dari `/pull-requests`. Untuk membuat notulen di bawah halaman lain, cari ID induk lewat `/notes`, lalu buat catatan dengan `parent_id`, judul, dan isi Markdown.
 
 ```bash
 curl -fsS -X POST "$B/notes" -H 'content-type: application/json' \

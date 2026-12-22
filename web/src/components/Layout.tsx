@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   CheckSquare, Clock, FileText, GitPullRequest, Lightbulb, LayoutDashboard, Monitor, Moon, NotebookPen,
@@ -26,6 +26,16 @@ const nav = [
 ] as const
 
 const sidebarKey = 'catatanku.sidebar.collapsed'
+
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link to="/" viewTransition aria-label="Runut" title="Dashboard Runut"
+      className="inline-flex shrink-0 items-center gap-2.5 rounded-lg text-[21px] font-bold tracking-[-0.045em] text-ink">
+      <img src="/runut.png" width="34" height="34" className="size-7 lg:size-[34px]" alt="" />
+      {!compact && <span>Runut</span>}
+    </Link>
+  )
+}
 
 function readSidebarCollapsed() {
   try {
@@ -60,7 +70,7 @@ export function Layout() {
   const queue = usePrQueue()
   const prCount = queueActionCount(queue.data?.items)
   useEffect(() => {
-    document.title = prCount > 0 ? `(${prCount}) catatanku` : 'catatanku'
+    document.title = prCount > 0 ? `(${prCount}) Runut` : 'Runut'
   }, [prCount])
   const badges: Record<string, number> = {
     pr: queueActionCount(queue.data?.items),
@@ -74,14 +84,8 @@ export function Layout() {
   return (
     <div className="mx-auto flex min-h-screen max-w-[1440px]" data-sidebar-collapsed={collapsed}>
       <aside aria-label="Sidebar utama" className={`sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-line py-5 lg:flex ${collapsed ? 'w-16 px-2' : 'w-60 px-3'}`}>
-        <div className={`mb-6 flex shrink-0 items-center gap-2.5 ${collapsed ? 'justify-center' : 'pl-2'}`}>
-          {!collapsed && <>
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-sm font-bold text-accent-ink">c</div>
-            <div className="flex-1">
-              <div className="text-[15px] font-semibold leading-tight">catatanku</div>
-              <div className="text-[11px] text-faint">log kerja tech lead</div>
-            </div>
-          </>}
+        <div className={`flex shrink-0 items-center ${collapsed ? 'mb-3 flex-col gap-2' : 'mb-6 justify-between pl-2'}`}>
+          <Brand compact={collapsed} />
           <Button variant="ghost" className="size-9 p-0" onClick={toggleSidebar}
             aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} aria-controls="primary-nav">
             <ToggleIcon className="size-4 shrink-0" />
@@ -142,7 +146,8 @@ export function Layout() {
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        <nav className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-line px-4 pb-2 text-sm lg:hidden" aria-label="Menu">
+        <nav className="-mx-4 mb-5 flex items-center gap-1 overflow-x-auto border-b border-line px-4 pb-2 text-sm lg:hidden" aria-label="Menu">
+          <Brand compact />
           {[...nav, { to: '/pengaturan', label: 'Pengaturan' }, { to: '/sampah', label: 'Sampah' }].map((n) => (
             <NavLink viewTransition key={n.to} to={n.to} end={n.to === '/'}
               className={({ isActive }) => `shrink-0 rounded-lg px-2.5 py-1.5 ${isActive ? 'bg-accent/10 font-medium text-accent' : 'text-muted'}`}>

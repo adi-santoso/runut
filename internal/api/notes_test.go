@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"catatanku/internal/notes"
-	"catatanku/internal/store"
-	"catatanku/internal/trash"
+	"github.com/adi-santoso/runut/internal/notes"
+	"github.com/adi-santoso/runut/internal/store"
+	"github.com/adi-santoso/runut/internal/trash"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -83,7 +83,7 @@ func TestNoteRefsTersinkronSaatBuatDanUbah(t *testing.T) {
 	if got := prBacklinks.(ListNoteBacklinks200JSONResponse); len(got) != 1 || got[0].Id != n.Id {
 		t.Fatalf("backlinks PR = %+v, mau catatan %d", got, n.Id)
 	}
-	linkMD := "[halaman](catatanku://note/" + fmt.Sprint(n.Id) + ")"
+	linkMD := "[halaman](runut://note/" + fmt.Sprint(n.Id) + ")"
 	linkTitle := "[UJI-TES] backlink"
 	linked, err := s.CreateNote(ctx, CreateNoteRequestObject{Body: &NoteCreate{Title: &linkTitle, ContentMd: &linkMD}})
 	if err != nil {

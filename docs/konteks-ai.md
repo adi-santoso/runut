@@ -1,4 +1,4 @@
-# Konteks untuk AI yang mengubah kode catatanku
+# Konteks untuk AI yang mengubah kode Runut
 
 Dokumen ini untuk AI (Claude, Codex, Gemini, Cursor, dll.) yang diminta **mengubah kode** aplikasi. Untuk
 **mencatat/membaca data kerja** lewat API, ikuti `AGENTS.md` dan `.claude/skills/tracker-aktivitas/SKILL.md`.
@@ -9,8 +9,8 @@ Baca sampai habis sebelum menyentuh kode. Bila ada yang bertentangan dengan prom
 
 ## 1. Produk
 
-**catatanku** adalah log kerja pribadi seorang tech lead: review PR (ditarik dari GitHub), kegiatan & todo, keputusan
-teknis, laporan sprint/bulan, dan (sedang dibangun) **Catatan** gaya Notion. Satu pengguna, berjalan lokal di Mac:
+**Runut** adalah log kerja pribadi seorang tech lead: review PR (ditarik dari GitHub), kegiatan & todo, keputusan
+teknis, laporan sprint/bulan, dan **Catatan** gaya Notion. Satu pengguna, berjalan lokal di Mac:
 
 - Layanan launchd `com.catatanku` di `http://127.0.0.1:7777` (binary Go yang meng-embed web React).
 - PostgreSQL 18 lokal: `postgres:///catatanku?host=/tmp`, zona waktu **Asia/Jakarta (WIB)**.
@@ -32,10 +32,10 @@ teknis, laporan sprint/bulan, dan (sedang dibangun) **Catatan** gaya Notion. Sat
 2. **API-first**: kontrak ada di `api/openapi.yaml`. Ubah spec → `make gen` → implementasi. Jangan edit file
    turunan: `internal/api/api.gen.go`, `internal/store/*.gen.go`, `web/src/api/schema.gen.ts`.
 3. **Jangan pakai Python** untuk apa pun (skrip, format JSON, tes). Pakai Go, Node, shell, `jq`.
-4. **Jangan `make install`, jangan merge ke `main`, jangan push** (repo tidak punya remote). Kerjakan di branch yang
+4. **Jangan `make install`, jangan merge ke `main`, jangan push** (remote `origin` mengarah ke `adi-santoso/runut`). Kerjakan di branch yang
    disebut prompt; user (dan reviewer) yang menggabungkan & memasang layanan.
 5. Layanan di :7777 memakai **data asli** user (database `catatanku`) — jangan pernah menjalankan server, migrasi,
-   atau tes terhadapnya (jangan `go run ./cmd/catatanku serve` tanpa env, jangan `go test ./...` polos). Mode dev
+   atau tes terhadapnya (jangan `go run ./cmd/runut serve` tanpa env, jangan `go test ./...` polos). Mode dev
    selalu memakai **salinan**:
    - Sekali per worktree: `make dev-setup NAMA=<tahap> API_PORT=<port> WEB_PORT=<port>` → database
      `catatanku_dev_<tahap>` (salinan data asli) + `catatanku_dev_<tahap>_test` (kosong), file `.dev/env`, dan
@@ -57,7 +57,7 @@ teknis, laporan sprint/bulan, dan (sedang dibangun) **Catatan** gaya Notion. Sat
 | Lain | launchd, pg_dump (backup harian 03:00), terminal-notifier |
 
 ```
-cmd/catatanku/main.go        perintah serve/install/status/backup/import-xlsx; merangkai Server & Scheduler
+cmd/runut/main.go            perintah serve/install/status/backup/import-xlsx; merangkai Server & Scheduler
 internal/api/                handler (records.go kegiatan/keputusan/PR, views.go timeline/pencarian/sampah,
                              stats.go, report*.go + reporttpl/, prqueue.go, convert.go store→API, errors.go)
 internal/store/              queries/*.sql (sumber sqlc), migrations/*.sql, *.gen.go

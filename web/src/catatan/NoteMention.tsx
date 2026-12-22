@@ -68,6 +68,8 @@ function MentionContent({ kind, id, label, status = '' }: { kind: MentionKind; i
   </span>
 }
 
+export const mentionLinkPattern = /^(?:runut|catatanku):\/\/(project|person|pull_request|activity|decision|note)\/(\d+)$/
+
 export const MentionInline = createReactSpec({
   type: 'mention',
   propSchema: { kind: { default: 'note' }, id: { default: 0 }, label: { default: '' }, status: { default: '' } },
@@ -77,10 +79,10 @@ export const MentionInline = createReactSpec({
     const kind = inlineContent.props.kind as MentionKind
     return <span contentEditable={false}><MentionContent kind={kind} id={inlineContent.props.id} label={inlineContent.props.label} status={inlineContent.props.status} /></span>
   },
-  toExternalHTML: ({ inlineContent }) => <a href={`catatanku://${inlineContent.props.kind}/${inlineContent.props.id}`}>@{inlineContent.props.label}</a>,
+  toExternalHTML: ({ inlineContent }) => <a href={`runut://${inlineContent.props.kind}/${inlineContent.props.id}`}>@{inlineContent.props.label}</a>,
   parse: (node) => {
     const href = (node as HTMLAnchorElement).getAttribute('href') || ''
-    const match = href.match(/^catatanku:\/\/(project|person|pull_request|activity|decision|note)\/(\d+)$/)
+    const match = href.match(mentionLinkPattern)
     return match ? { kind: match[1], id: Number(match[2]), label: (node.textContent || '').replace(/^@/, '') } : undefined
   },
 })

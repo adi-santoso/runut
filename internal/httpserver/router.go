@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"catatanku/internal/api"
-	"catatanku/internal/uploads"
-	"catatanku/web"
+	"github.com/adi-santoso/runut/internal/api"
+	"github.com/adi-santoso/runut/internal/uploads"
+	"github.com/adi-santoso/runut/web"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -110,7 +110,8 @@ func requestLog(next http.Handler) http.Handler {
 }
 
 const docsHTML = `<!doctype html>
-<html lang="id"><head><meta charset="utf-8"><title>catatanku API</title>
+<html lang="id"><head><meta charset="utf-8"><title>Runut API</title>
+<link rel="icon" type="image/png" href="/runut-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><style>body{background:#fff;margin:0}</style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css"></head>
 <body><div id="ui"></div>

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"catatanku/internal/sprint"
-	"catatanku/internal/store"
-	"catatanku/internal/trash"
+	"github.com/adi-santoso/runut/internal/sprint"
+	"github.com/adi-santoso/runut/internal/store"
+	"github.com/adi-santoso/runut/internal/trash"
 
 	"github.com/jackc/pgx/v5"
 	openapi_types "github.com/oapi-codegen/runtime/types"

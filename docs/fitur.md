@@ -1,4 +1,4 @@
-# catatanku — Daftar Fitur (v0.2, sudah dikonfirmasi)
+# Runut — Daftar Fitur (v0.2, sudah dikonfirmasi)
 
 Aplikasi web lokal untuk mencatat seluruh pekerjaan tech lead (review PR, keputusan teknis, analisa, meeting, insiden), supaya pertanyaan *"ngapain aja di waktu X?"* bisa dijawab dengan data, dan laporan sprint/bulanan bisa dibuat dalam sekali klik.
 
@@ -11,10 +11,10 @@ Status tiap fitur: ✅ disetujui · ⏳ nanti (bukan versi pertama). Semua fitur
 ## A. Fondasi
 
 ### A1. Aplikasi lokal satu binary ✅
-- Backend Go dan hasil build React digabung jadi **satu file binary** (`catatanku`).
+- Backend Go dan hasil build React digabung jadi **satu file binary** (`runut`).
 - Berjalan otomatis di latar belakang saat login macOS (launchd), di `http://localhost:7777`.
 - Hanya bisa diakses dari laptop sendiri (`127.0.0.1`), tanpa login.
-- Perintah bantu: `catatanku start | stop | status | backup | open`.
+- Perintah bantu: `runut status | backup | open`.
 
 ### A2. Database & backup ✅
 - Data di **PostgreSQL 18 lokal** yang sudah terpasang (Homebrew, jalan otomatis), database `catatanku`.

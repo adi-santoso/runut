@@ -5,13 +5,13 @@ import (
 	"strconv"
 )
 
-// Ref adalah rujukan entitas yang ditemukan dalam tautan Markdown catatanku://.
+// Ref adalah rujukan entitas yang ditemukan dalam tautan Markdown Runut.
 type Ref struct {
 	Kind string
 	ID   int64
 }
 
-var refLinkPattern = regexp.MustCompile(`\]\(catatanku://([a-z_]+)/([^)/?#]+)\)`)
+var refLinkPattern = regexp.MustCompile(`\]\((?:runut|catatanku)://([a-z_]+)/([^)/?#]+)\)`)
 
 // ParseRefs mengambil tautan internal yang valid, mempertahankan urutan kemunculan dan menghapus duplikat.
 func ParseRefs(markdown string) []Ref {
